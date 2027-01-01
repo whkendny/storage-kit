@@ -184,4 +184,4 @@ docker compose -f docker-compose.integration.yml down -v
 
 > TOS 需 virtual-hosted style（`bucket.tos-{region}.volces.com`），已在 driver 中自动适配。
 
-`csp`（腾讯云私有部署）、`ceph-rgw` 仍标记为 `unverified`，未做真实云端验证。
+`csp`（腾讯云 COS 私有化部署，scheme 同 cos）、`ceph-rgw` 仍标记为 `unverified`，未做真实云端验证。
