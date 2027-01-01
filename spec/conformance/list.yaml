@@ -1,0 +1,187 @@
+version: 1
+group: LIST
+cases:
+- id: LIST-01
+  title: 指定 prefix 只返回该前缀下对象
+  core: true
+  requires:
+  - write
+  - list
+  steps:
+  - op: put
+    key: list/a/1
+    body: hello
+  - op: put
+    key: list/b/1
+    body: hello
+  - op: list
+    prefix: list/a/
+  assert: 仅包含 list/a/1
+  cleanup:
+  - op: delete
+    key: list/a/1
+  - op: delete
+    key: list/b/1
+  env: local
+- id: LIST-02
+  title: recursive=true 返回嵌套层级全部对象
+  core: true
+  requires:
+  - write
+  - list
+  - list_recursive
+  steps:
+  - op: put
+    key: list/r/1
+    body: hello
+  - op: put
+    key: list/r/sub/2
+    body: hello
+  - op: list
+    prefix: list/r/
+    recursive: true
+  assert: 包含两个对象
+  cleanup:
+  - op: delete
+    key: list/r/1
+  - op: delete
+    key: list/r/sub/2
+  env: local
+- id: LIST-03
+  title: recursive=false 只返回当前层级对象
+  core: true
+  requires:
+  - write
+  - list
+  - list_recursive
+  steps:
+  - op: put
+    key: list/n/1
+    body: hello
+  - op: put
+    key: list/n/sub/2
+    body: hello
+  - op: list
+    prefix: list/n/
+    recursive: false
+  assert: 只含 list/n/1
+  cleanup:
+  - op: delete
+    key: list/n/1
+  - op: delete
+    key: list/n/sub/2
+  env: local
+- id: LIST-04
+  title: page_size=2 多页遍历无重复无遗漏，最终 next_token 为空
+  core: true
+  requires:
+  - write
+  - list
+  steps:
+  - op: put
+    key: list/p/1
+    body: hello
+  - op: put
+    key: list/p/2
+    body: hello
+  - op: put
+    key: list/p/3
+    body: hello
+  - op: put
+    key: list/p/4
+    body: hello
+  - op: put
+    key: list/p/5
+    body: hello
+  - op: list
+    prefix: list/p/
+    page_size: 2
+    all_pages: true
+  assert: 5 个对象各出现一次，尾页 next_token 为空
+  cleanup:
+  - op: delete
+    key: list/p/1
+  - op: delete
+    key: list/p/2
+  - op: delete
+    key: list/p/3
+  - op: delete
+    key: list/p/4
+  - op: delete
+    key: list/p/5
+  env: local
+- id: LIST-05
+  title: page_size 大于 provider 上限时被裁剪不报错
+  core: true
+  requires:
+  - write
+  - list
+  steps:
+  - op: put
+    key: list/cap/1
+    body: hello
+  - op: list
+    prefix: list/cap/
+    page_size: 100000
+  assert: 成功返回 1 个对象
+  cleanup:
+  - op: delete
+    key: list/cap/1
+  env: local
+- id: LIST-06
+  title: 列举结果不包含目录占位项（/ 结尾）
+  core: true
+  requires:
+  - write
+  - list
+  - list_recursive
+  steps:
+  - op: put
+    key: list/dir/a
+    body: hello
+  - op: list
+    prefix: list/dir/
+    recursive: true
+  assert: 不含以 / 结尾的 key
+  cleanup:
+  - op: delete
+    key: list/dir/a
+  env: local
+- id: LIST-07
+  title: prefix 以 / 结尾与不以 / 结尾均能正确匹配
+  core: true
+  requires:
+  - write
+  - list
+  steps:
+  - op: put
+    key: list/slash/a
+    body: hello
+  - op: list
+    prefix: list/slash
+    recursive: true
+  - op: list
+    prefix: list/slash/
+    recursive: true
+  assert: 两次均包含 list/slash/a
+  cleanup:
+  - op: delete
+    key: list/slash/a
+  env: local
+- id: LIST-08
+  title: 含中文/空格前缀的列举结果正确
+  core: true
+  requires:
+  - write
+  - list
+  steps:
+  - op: put
+    key: 列表 中文/一
+    body: hello
+  - op: list
+    prefix: 列表 中文/
+  assert: 包含 列表 中文/一
+  cleanup:
+  - op: delete
+    key: 列表 中文/一
+  env: local

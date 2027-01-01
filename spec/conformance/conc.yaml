@@ -1,0 +1,58 @@
+version: 1
+group: CONC
+cases:
+- id: CONC-01
+  title: 16 个并发 Put 不同 key 全部成功，逐一 Get 内容正确
+  core: true
+  requires:
+  - write
+  - read
+  steps:
+  - op: concurrent_put
+    count: 16
+  assert: 全部成功且内容一致
+  cleanup:
+  - op: delete_prefix
+    prefix: conc/put/
+  env: local
+- id: CONC-02
+  title: 8 个并发 Get 同一 key，SHA-256 全部一致
+  core: true
+  requires:
+  - write
+  - read
+  steps:
+  - op: put
+    key: conc/get/shared
+    body: shared-payload
+  - op: concurrent_get
+    key: conc/get/shared
+    count: 8
+  assert: 8 次 SHA-256 一致
+  cleanup:
+  - op: delete
+    key: conc/get/shared
+  env: local
+- id: CONC-03
+  title: 并发覆盖写同一 key，最终内容为某一次完整写入
+  core: true
+  requires:
+  - write
+  - read
+  steps:
+  - op: concurrent_overwrite
+    count: 8
+  assert: 最终内容属于写入集合且无撕裂
+  cleanup:
+  - op: delete
+    key: conc/overwrite/shared
+  env: local
+- id: CONC-04
+  title: Close 后调用任意操作返回 Closed；重复 Close 安全
+  core: true
+  requires: []
+  steps:
+  - op: close_twice
+  assert: 所有操作 code=Closed，重复 Close 无异常
+  cleanup: []
+  env: local

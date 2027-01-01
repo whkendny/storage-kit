@@ -1,0 +1,219 @@
+version: 1
+group: OBJ
+cases:
+- id: OBJ-01
+  title: Put 小对象返回 ObjectInfo，size 一致且 etag 非空
+  core: true
+  requires:
+  - write
+  - stat
+  steps:
+  - op: put
+    key: obj/basic.bin
+    body: hello-world
+  - op: stat
+    key: obj/basic.bin
+  assert: size=11，etag非空
+  cleanup:
+  - op: delete
+    key: obj/basic.bin
+  env: local
+- id: OBJ-02
+  title: Put 空对象成功；不支持时返回 Unsupported
+  core: true
+  requires:
+  - write_empty
+  steps:
+  - op: put
+    key: obj/empty.bin
+    body: ''
+  - op: get
+    key: obj/empty.bin
+  assert: size=0，读取为空
+  cleanup:
+  - op: delete
+    key: obj/empty.bin
+  env: local
+- id: OBJ-03
+  title: Get 读取整对象，SHA-256 与写入一致
+  core: true
+  requires:
+  - write
+  - read
+  steps:
+  - op: put
+    key: obj/sha.bin
+    body: content-for-sha
+  - op: get
+    key: obj/sha.bin
+  assert: SHA-256 一致
+  cleanup:
+  - op: delete
+    key: obj/sha.bin
+  env: local
+- id: OBJ-04
+  title: Get 指定 offset+size 返回切片一致
+  core: true
+  requires:
+  - write
+  - read
+  - read_range
+  steps:
+  - op: put
+    key: obj/range.bin
+    body: 0123456789
+  - op: get
+    key: obj/range.bin
+    offset: 3
+    size: 4
+  assert: 内容为 3456
+  cleanup:
+  - op: delete
+    key: obj/range.bin
+  env: local
+- id: OBJ-05
+  title: Get 从 offset 读到对象末尾
+  core: true
+  requires:
+  - write
+  - read
+  - read_range
+  steps:
+  - op: put
+    key: obj/range2.bin
+    body: 0123456789
+  - op: get
+    key: obj/range2.bin
+    offset: 7
+  assert: 内容为 789
+  cleanup:
+  - op: delete
+    key: obj/range2.bin
+  env: local
+- id: OBJ-06
+  title: Get 不存在的 key 返回 NotFound
+  core: true
+  requires:
+  - read
+  steps:
+  - op: get
+    key: obj/missing.bin
+  assert: code=NotFound
+  cleanup: []
+  env: local
+- id: OBJ-07
+  title: Stat 返回 size/last_modified/content_type/etag
+  core: true
+  requires:
+  - write
+  - stat
+  steps:
+  - op: put
+    key: obj/meta.bin
+    body: abc
+    content_type: text/plain
+  - op: stat
+    key: obj/meta.bin
+  assert: size=3，last_modified 为 RFC3339，content_type 一致，etag 不透明
+  cleanup:
+  - op: delete
+    key: obj/meta.bin
+  env: local
+- id: OBJ-08
+  title: Copy 同 Store 内复制，源对象仍存在
+  core: true
+  requires:
+  - write
+  - read
+  - copy
+  steps:
+  - op: put
+    key: obj/src.bin
+    body: copy-me
+  - op: copy
+    src_key: obj/src.bin
+    dst_key: obj/dst.bin
+  - op: get
+    key: obj/dst.bin
+  - op: get
+    key: obj/src.bin
+  assert: 目标与源内容一致
+  cleanup:
+  - op: delete
+    key: obj/src.bin
+  - op: delete
+    key: obj/dst.bin
+  env: local
+- id: OBJ-09
+  title: Delete 后 Get 与 Stat 均返回 NotFound
+  core: true
+  requires:
+  - write
+  - read
+  - stat
+  - delete
+  steps:
+  - op: put
+    key: obj/del.bin
+    body: x
+  - op: delete
+    key: obj/del.bin
+  - op: get
+    key: obj/del.bin
+  - op: stat
+    key: obj/del.bin
+  assert: Get/Stat 均为 NotFound
+  cleanup: []
+  env: local
+- id: OBJ-10
+  title: Delete 不存在的 key 返回成功（幂等）
+  core: true
+  requires:
+  - delete
+  steps:
+  - op: delete
+    key: obj/never-existed.bin
+  assert: 无错误
+  cleanup: []
+  env: local
+- id: OBJ-11
+  title: 含中文、空格、+、#、?、& 的 key 全链路
+  core: true
+  requires:
+  - write
+  - read
+  - stat
+  - delete
+  steps:
+  - op: put
+    key: obj/中文 空+格#?&.bin
+    body: special
+  - op: get
+    key: obj/中文 空+格#?&.bin
+  - op: stat
+    key: obj/中文 空+格#?&.bin
+  assert: 内容一致
+  cleanup:
+  - op: delete
+    key: obj/中文 空+格#?&.bin
+  env: local
+- id: OBJ-12
+  title: 覆盖写同 key 后仅最后一次内容可见
+  core: true
+  requires:
+  - write
+  - read
+  steps:
+  - op: put
+    key: obj/over.bin
+    body: first
+  - op: put
+    key: obj/over.bin
+    body: second
+  - op: get
+    key: obj/over.bin
+  assert: 内容为 second
+  cleanup:
+  - op: delete
+    key: obj/over.bin
+  env: local

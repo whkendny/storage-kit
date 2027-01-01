@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/leoxxxu/storage-kit/spec/config.schema.json",
+  "title": "storage-kit configuration",
+  "type": "object",
+  "required": ["version", "stores"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "default": { "type": "string", "minLength": 1 },
+    "stores": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/store" }
+    }
+  },
+  "$defs": {
+    "store": {
+      "type": "object",
+      "required": ["provider", "credentials"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["cos", "csp", "obs", "oss", "eos", "s3", "minio", "ceph-rgw", "fs", "memory"]
+        },
+        "bucket": { "type": "string", "minLength": 1 },
+        "region": { "type": "string", "minLength": 1 },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^https?://[^/?#\\s]+$",
+          "description": "must not contain bucket path, query, credentials or fragment"
+        },
+        "root": { "type": "string" },
+        "addressing": { "type": "string", "enum": ["auto", "path", "virtual"] },
+        "credentials": {
+          "type": "object",
+          "required": ["access_key_id", "secret_access_key"],
+          "additionalProperties": false,
+          "properties": {
+            "access_key_id": { "type": "string", "minLength": 1 },
+            "secret_access_key": { "type": "string", "minLength": 1 },
+            "session_token": { "type": "string" }
+          }
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "part_size": { "type": ["string", "integer"], "minimum": 1 },
+            "concurrency": { "type": "integer", "minimum": 1, "maximum": 64 },
+            "max_attempts": { "type": "integer", "minimum": 1, "maximum": 5 },
+            "allow_ambient_credentials": { "type": "boolean" },
+            "disable_list_objects_v2": { "type": "boolean" },
+            "ca_file": { "type": "string" },
+            "log_key": { "type": "boolean" },
+            "max_presign_ttl_seconds": { "type": "integer", "minimum": 1, "maximum": 604800 }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "provider": { "not": { "enum": ["fs", "memory"] } } } },
+          "then": { "required": ["bucket"] }
+        }
+      ]
+    }
+  }
+}

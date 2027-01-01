@@ -1,0 +1,47 @@
+version: 1
+codes:
+  NotFound:
+    retryable: false
+    description: object or bucket does not exist (404 / NoSuchKey / NoSuchBucket)
+  AccessDenied:
+    retryable: false
+    description: insufficient permission, bad signature or expired credentials (403)
+  AlreadyExists:
+    retryable: false
+    description: resource conflict (409); conditional write conflict uses PreconditionFailed
+  PreconditionFailed:
+    retryable: false
+    description: condition not satisfied (412 / IfNotExists / ConditionNotMatch)
+  InvalidArgument:
+    retryable: false
+    description: invalid key, TTL, configuration or client parameter (400)
+  Unsupported:
+    retryable: false
+    description: capability check failed before any network request
+  Throttled:
+    retryable: true
+    description: rate limited (429 / 503 SlowDown / RateLimited)
+  Timeout:
+    retryable: true
+    description: connect/read/write timeout or context deadline (idempotent ops only)
+  Internal:
+    retryable: true
+    description: 5xx (non-throttling) or unexpected error (idempotent ops only)
+  Cancelled:
+    retryable: false
+    description: context cancelled; never retried
+  Closed:
+    retryable: false
+    description: operation on a closed Store; repeated Close is safe
+
+retry:
+  max_attempts: 3
+  max_attempts_cap: 5
+  base_delay_ms: 200
+  multiplier: 2
+  max_delay_ms: 2000
+  jitter: full
+  respect_retry_after: true
+  connect_timeout_s: 5
+  response_header_timeout_s: 30
+  idle_io_timeout_s: 60

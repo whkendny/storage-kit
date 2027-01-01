@@ -1,0 +1,88 @@
+version: 1
+group: PRE
+cases:
+- id: PRE-01
+  title: PresignGet 返回 method=GET、url、expires_at，不含 Authorization
+  core: false
+  requires:
+  - presign_get
+  steps:
+  - op: put
+    key: pre/1
+    body: x
+  - op: presign_get
+    key: pre/1
+    ttl: 60
+  assert: method=GET，url非空，headers无Authorization
+  cleanup:
+  - op: delete
+    key: pre/1
+  env: local
+- id: PRE-02
+  title: 用独立 HTTP 客户端请求 PresignGet URL，200 且 SHA-256 一致
+  core: false
+  requires:
+  - presign_get
+  steps:
+  - op: put
+    key: pre/2
+    body: signed
+  - op: presign_get_http
+    key: pre/2
+    ttl: 60
+  assert: HTTP 200 且内容一致
+  cleanup:
+  - op: delete
+    key: pre/2
+  env: integration
+- id: PRE-03
+  title: PresignPut 返回 method=PUT 和必需 headers，按 headers 上传成功
+  core: false
+  requires:
+  - presign_put
+  steps:
+  - op: presign_put_http
+    key: pre/3
+    ttl: 60
+  - op: get
+    key: pre/3
+  assert: 上传成功且 Get 内容一致
+  cleanup:
+  - op: delete
+    key: pre/3
+  env: integration
+- id: PRE-04
+  title: ttl<=0 或 ttl>上限返回 InvalidArgument；合法 TTL 的 expires_at 误差 <=2s
+  core: false
+  requires:
+  - presign_get
+  steps:
+  - op: put
+    key: pre/4
+    body: x
+  - op: presign_ttl
+    key: pre/4
+  assert: 越界 InvalidArgument，合法 expires_at 误差<=2s
+  cleanup:
+  - op: delete
+    key: pre/4
+  env: local
+- id: PRE-05
+  title: 能力为 false 的 provider 调用 presign 返回 Unsupported 且不发请求
+  core: false
+  requires: []
+  steps:
+  - op: presign_unsupported
+  assert: code=Unsupported
+  cleanup: []
+  env: local
+- id: PRE-06
+  title: TTL=2s 的预签名 URL 在 3s 后被拒绝
+  core: false
+  requires:
+  - presign_get
+  steps:
+  - op: presign_short_ttl
+  assert: 3s 后 HTTP 403
+  cleanup: []
+  env: integration

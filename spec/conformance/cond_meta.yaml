@@ -1,0 +1,97 @@
+version: 1
+group: COND_META
+cases:
+- id: COND-01
+  title: if_not_exists=true 首次写入成功
+  core: false
+  requires:
+  - write_if_not_exists
+  steps:
+  - op: put
+    key: cond/1
+    body: first
+    if_not_exists: true
+  - op: get
+    key: cond/1
+  assert: 内容为 first
+  cleanup:
+  - op: delete
+    key: cond/1
+  env: local
+- id: COND-02
+  title: if_not_exists=true 对已存在 key 返回 PreconditionFailed，原内容不变
+  core: false
+  requires:
+  - write_if_not_exists
+  steps:
+  - op: put
+    key: cond/2
+    body: orig
+  - op: put
+    key: cond/2
+    body: new
+    if_not_exists: true
+  - op: get
+    key: cond/2
+  assert: 第二次 code=PreconditionFailed，内容仍为 orig
+  cleanup:
+  - op: delete
+    key: cond/2
+  env: local
+- id: COND-03
+  title: write_if_not_exists=false 时传 if_not_exists=true 返回 Unsupported
+  core: false
+  requires: []
+  steps:
+  - op: cond_unsupported
+  assert: code=Unsupported，无网络请求
+  cleanup: []
+  env: local
+- id: META-01
+  title: 写入 content_type 后 Stat 读回一致
+  core: false
+  requires:
+  - write
+  - stat
+  - user_metadata
+  steps:
+  - op: put
+    key: meta/1
+    body: x
+    content_type: application/json
+  - op: stat
+    key: meta/1
+  assert: content_type=application/json
+  cleanup:
+  - op: delete
+    key: meta/1
+  env: local
+- id: META-02
+  title: 写入用户元数据后 Stat 读回一致
+  core: false
+  requires:
+  - write
+  - stat
+  - user_metadata
+  steps:
+  - op: put
+    key: meta/2
+    body: x
+    metadata:
+      owner: team-a
+  - op: stat
+    key: meta/2
+  assert: metadata.owner=team-a
+  cleanup:
+  - op: delete
+    key: meta/2
+  env: local
+- id: META-03
+  title: user_metadata=false 时传 metadata 返回 Unsupported
+  core: false
+  requires: []
+  steps:
+  - op: meta_unsupported
+  assert: code=Unsupported，不静默丢弃
+  cleanup: []
+  env: local

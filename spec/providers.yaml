@@ -1,0 +1,121 @@
+version: 1
+providers:
+  cos:
+    scheme: cos
+    endpoint_template: "https://cos.{region}.myqcloud.com"
+    endpoint_required: false
+    key_map:
+      access_key_id: secret_id
+      secret_access_key: secret_key
+      session_token: security_token
+    multipart:
+      min_part: 1MiB
+      max_part: 5GiB
+    capability_profile: cos
+    status: documented
+  csp:
+    scheme: cos
+    endpoint_required: true
+    key_map:
+      access_key_id: secret_id
+      secret_access_key: secret_key
+      session_token: security_token
+    multipart:
+      min_part: 1MiB
+      max_part: 5GiB
+    capability_profile: csp
+    status: unverified
+  obs:
+    scheme: obs
+    endpoint_template: "https://obs.{region}.myhuaweicloud.com"
+    endpoint_required: false
+    key_map:
+      access_key_id: access_key_id
+      secret_access_key: secret_access_key
+      session_token: security_token
+    multipart:
+      min_part: 5MiB
+      max_part: 5GiB
+    capability_profile: obs
+    status: documented
+  oss:
+    scheme: oss
+    endpoint_template: "https://oss-{region}.aliyuncs.com"
+    endpoint_required: false
+    key_map:
+      access_key_id: access_key_id
+      secret_access_key: access_key_secret
+      session_token: security_token
+    multipart:
+      min_part: 100KiB
+      max_part: 5GiB
+    capability_profile: oss
+    status: documented
+  eos:
+    scheme: s3
+    endpoint_required: true
+    key_map:
+      access_key_id: access_key_id
+      secret_access_key: secret_access_key
+      session_token: session_token
+    multipart:
+      min_part: 5MiB
+      max_part: 5GiB
+    capability_profile: eos
+    status: unverified
+  s3:
+    scheme: s3
+    endpoint_required: false
+    key_map:
+      access_key_id: access_key_id
+      secret_access_key: secret_access_key
+      session_token: session_token
+    multipart:
+      min_part: 5MiB
+      max_part: 5GiB
+    capability_profile: s3
+    status: documented
+  minio:
+    scheme: s3
+    endpoint_required: true
+    default_region: us-east-1
+    key_map:
+      access_key_id: access_key_id
+      secret_access_key: secret_access_key
+      session_token: session_token
+    multipart:
+      min_part: 5MiB
+      max_part: 5GiB
+    capability_profile: minio
+    status: documented
+  ceph-rgw:
+    scheme: s3
+    endpoint_required: true
+    default_region: us-east-1
+    key_map:
+      access_key_id: access_key_id
+      secret_access_key: secret_access_key
+      session_token: session_token
+    multipart:
+      min_part: 5MiB
+      max_part: 5GiB
+    capability_profile: ceph-rgw
+    status: unverified
+  fs:
+    scheme: fs
+    endpoint_required: false
+    key_map: {}
+    multipart:
+      min_part: 0
+      max_part: 5GiB
+    capability_profile: fs
+    status: reference
+  memory:
+    scheme: memory
+    endpoint_required: false
+    key_map: {}
+    multipart:
+      min_part: 0
+      max_part: 5GiB
+    capability_profile: memory
+    status: reference

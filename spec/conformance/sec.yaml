@@ -1,0 +1,39 @@
+version: 1
+group: SEC
+cases:
+- id: SEC-01
+  title: 预签名 URL、签名串不出现在日志与错误字符串中
+  core: true
+  requires: []
+  steps:
+  - op: sec_no_url_leak
+  assert: 日志/错误串不含 URL 与签名
+  cleanup: []
+  env: local
+- id: SEC-02
+  title: 尝试 /a/../b、//b、绝对路径逃逸 root 均被拒绝或归一化在 root 内
+  core: true
+  requires: []
+  steps:
+  - op: sec_root_escape
+  assert: code=InvalidArgument 或归一化后仍位于 root
+  cleanup: []
+  env: local
+- id: SEC-03
+  title: 错误摘要包含 provider、op、request_id（若有），不含凭证
+  core: true
+  requires: []
+  steps:
+  - op: sec_error_summary
+  assert: 格式匹配且不含凭证
+  cleanup: []
+  env: local
+- id: SEC-04
+  title: TTL 超过 7 天上限返回 InvalidArgument，不发请求
+  core: true
+  requires: []
+  steps:
+  - op: sec_ttl_upper
+  assert: code=InvalidArgument
+  cleanup: []
+  env: local

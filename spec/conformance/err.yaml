@@ -1,0 +1,96 @@
+version: 1
+group: ERR
+cases:
+- id: ERR-01
+  title: 不存在的 key Get 返回 NotFound
+  core: true
+  requires:
+  - read
+  steps:
+  - op: get
+    key: err/missing
+  assert: code=NotFound
+  cleanup: []
+  env: local
+- id: ERR-02
+  title: 错误凭证返回 AccessDenied
+  core: true
+  requires: []
+  steps:
+  - op: bad_credentials
+  assert: code=AccessDenied
+  cleanup: []
+  env: integration
+- id: ERR-03
+  title: 非法 key（空串/NUL/./../>1024字节）返回 InvalidArgument 且不发请求
+  core: true
+  requires: []
+  steps:
+  - op: invalid_keys
+  assert: 全部 code=InvalidArgument
+  cleanup: []
+  env: local
+- id: ERR-04
+  title: Capabilities 为 false 的操作返回 Unsupported
+  core: true
+  requires: []
+  steps:
+  - op: unsupported_op
+  assert: code=Unsupported
+  cleanup: []
+  env: local
+- id: ERR-05
+  title: 故障注入一次 429/503 后恢复：最终成功且尝试次数 >=2 <=max_attempts
+  core: true
+  requires: []
+  steps:
+  - op: fault
+    sequence:
+    - Throttled
+    - OK
+    max_attempts: 3
+  assert: 最终成功，2<=attempts<=3
+  cleanup: []
+  env: local
+- id: ERR-06
+  title: 持续返回 500：达到 max_attempts 后返回 Internal，尝试次数恰好等于上限
+  core: true
+  requires: []
+  steps:
+  - op: fault
+    sequence:
+    - Internal
+    - Internal
+    - Internal
+    - Internal
+    max_attempts: 3
+  assert: code=Internal，attempts=3
+  cleanup: []
+  env: local
+- id: ERR-07
+  title: 极短 deadline 触发超时：返回 Timeout，不继续重试
+  core: true
+  requires: []
+  steps:
+  - op: fault
+    sequence:
+    - Timeout
+    - OK
+    max_attempts: 3
+    deadline_ms: 1
+  assert: code=Timeout，attempts=1
+  cleanup: []
+  env: local
+- id: ERR-08
+  title: 取消 context：返回 Cancelled，随后新建正常请求成功
+  core: true
+  requires: []
+  steps:
+  - op: fault
+    sequence:
+    - Cancelled
+    - OK
+    max_attempts: 3
+  assert: 首次 code=Cancelled，随后请求成功
+  cleanup: []
+  env: local

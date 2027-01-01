@@ -1,0 +1,82 @@
+version: 1
+group: CFG
+cases:
+- id: CFG-01
+  title: 最小合法 COS 配置可构建 Store 并成功 Close
+  core: true
+  requires: []
+  steps:
+  - op: open
+    provider: cos
+    bucket: example-1250000000
+    region: ap-guangzhou
+  - op: close
+  assert: Open 返回非 nil Store，Close 返回 nil
+  cleanup: []
+  env: local
+- id: CFG-02
+  title: 缺少 bucket 返回 InvalidArgument 且不泄露其他凭证
+  core: true
+  requires: []
+  steps:
+  - op: open
+    provider: cos
+    omit_bucket: true
+    secret_access_key: TOP_SECRET_CFK2
+  assert: code=InvalidArgument，错误串不含 TOP_SECRET_CFK2
+  cleanup: []
+  env: local
+- id: CFG-03
+  title: 未知 provider 返回 InvalidArgument
+  core: true
+  requires: []
+  steps:
+  - op: open
+    provider: unknown-cloud
+  assert: code=InvalidArgument
+  cleanup: []
+  env: local
+- id: CFG-04
+  title: ${VAR} 插值生效；未定义且无默认值直接报错且不泄露凭证
+  core: true
+  requires: []
+  steps:
+  - op: open
+    provider: memory
+    env:
+      SK_TEST_KEY: interpolated
+    access_key_id: ${SK_TEST_KEY}
+    secret_access_key: TOP_SECRET_CFK4
+  - op: open
+    provider: memory
+    access_key_id: ${SK_UNDEFINED_XYZ}
+    secret_access_key: TOP_SECRET_CFK4
+  assert: 首次 Open 成功且凭证来自环境变量；第二次 InvalidArgument，错误串不含 TOP_SECRET_CFK4
+  cleanup: []
+  env: local
+- id: CFG-05
+  title: 默认 disable_config_load=true，不读取环境凭证
+  core: true
+  requires: []
+  steps:
+  - op: open
+    provider: memory
+    ambient_env:
+      AWS_ACCESS_KEY_ID: AMBIENT_KEY
+      AWS_SECRET_ACCESS_KEY: AMBIENT_SECRET
+  assert: allow_ambient_credentials 默认 false，显式配置生效
+  cleanup: []
+  env: local
+- id: CFG-06
+  title: 配置对象、String/repr/toJSON 与错误串不含凭证明文
+  core: true
+  requires: []
+  steps:
+  - op: open
+    provider: memory
+    secret_access_key: TOP_SECRET_CFK6
+    session_token: TOP_TOKEN_CFK6
+  - op: redact
+  assert: 序列化与错误串均只出现 ***
+  cleanup: []
+  env: local

@@ -1,0 +1,24 @@
+{
+  "name": "storage-kit",
+  "version": "0.1.0",
+  "description": "Cross-language unified object storage adapter (OpenDAL data plane)",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/*.test.js dist/test/conformance/*.test.js"
+  },
+  "dependencies": {
+    "opendal": "0.50.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}

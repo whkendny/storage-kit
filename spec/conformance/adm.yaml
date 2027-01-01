@@ -1,0 +1,65 @@
+version: 1
+group: ADM
+cases:
+- id: ADM-01
+  title: AdminCapabilities 声明与实际可执行操作一致
+  core: false
+  requires:
+  - admin_lifecycle
+  - admin_cors
+  steps:
+  - op: adm_caps
+  assert: 声明与实现一致
+  cleanup: []
+  env: local
+- id: ADM-02
+  title: PutLifecycle/GetLifecycle 前缀+过期天数往返一致
+  core: false
+  requires:
+  - admin_lifecycle
+  steps:
+  - op: adm_lifecycle_roundtrip
+  assert: 往返一致
+  cleanup: []
+  env: local
+- id: ADM-03
+  title: PutCORS/GetCORS 允许源、方法、头、MaxAge 往返一致
+  core: false
+  requires:
+  - admin_cors
+  steps:
+  - op: adm_cors_roundtrip
+  assert: 往返一致
+  cleanup: []
+  env: local
+- id: ADM-04
+  title: DeleteLifecycle/DeleteCORS 后查询为空
+  core: false
+  requires:
+  - admin_lifecycle
+  - admin_cors
+  steps:
+  - op: adm_delete
+  assert: 查询为空/NotFound
+  cleanup: []
+  env: local
+- id: ADM-05
+  title: 对不支持的管理能力返回 Unsupported，不静默成功
+  core: false
+  requires: []
+  steps:
+  - op: adm_unsupported
+  assert: code=Unsupported
+  cleanup: []
+  env: local
+- id: ADM-06
+  title: 管理面操作不改变已有数据对象
+  core: false
+  requires:
+  - admin_lifecycle
+  - admin_cors
+  steps:
+  - op: adm_isolation
+  assert: 数据对象未变化
+  cleanup: []
+  env: local

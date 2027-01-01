@@ -1,0 +1,108 @@
+version: 1
+group: MP
+cases:
+- id: MP-01
+  title: 写入大于 16MiB 对象触发分片路径，SHA-256 一致
+  core: false
+  requires:
+  - write_multipart
+  steps:
+  - op: put
+    key: mp/large.bin
+    body: size:17MiB
+  - op: get
+    key: mp/large.bin
+  assert: SHA-256 一致
+  cleanup:
+  - op: delete
+    key: mp/large.bin
+  env: local
+- id: MP-02
+  title: 恰好等于 part_size 与 part_size+1 的对象均上传成功
+  core: false
+  requires:
+  - write_multipart
+  steps:
+  - op: put
+    key: mp/exact.bin
+    body: size:part_size
+  - op: put
+    key: mp/plus1.bin
+    body: size:part_size+1
+  assert: 内容一致
+  cleanup:
+  - op: delete
+    key: mp/exact.bin
+  - op: delete
+    key: mp/plus1.bin
+  env: local
+- id: MP-03
+  title: concurrency=1 与 concurrency=4 上传同一 32MiB 对象结果一致
+  core: false
+  requires:
+  - write_multipart
+  steps:
+  - op: put
+    key: mp/c1.bin
+    body: size:32MiB
+    concurrency: 1
+  - op: put
+    key: mp/c4.bin
+    body: size:32MiB
+    concurrency: 4
+  assert: 两者 SHA-256 一致
+  cleanup:
+  - op: delete
+    key: mp/c1.bin
+  - op: delete
+    key: mp/c4.bin
+  env: local
+- id: MP-04
+  title: 上传中模拟失败：对象不可见、无半成品残留、abort 被调用
+  core: false
+  requires:
+  - write_multipart
+  steps:
+  - op: mp_abort
+  assert: abort_count>=1 且 Stat 返回 NotFound
+  cleanup: []
+  env: local
+- id: MP-05
+  title: 已知大小 Reader 与未知长度流式 Reader 上传同一内容结果一致
+  core: false
+  requires:
+  - write_stream
+  steps:
+  - op: put
+    key: mp/known.bin
+    body: stream-data
+  - op: put_unknown_length
+    key: mp/unknown.bin
+    body: stream-data
+  - op: get
+    key: mp/known.bin
+  - op: get
+    key: mp/unknown.bin
+  assert: 两者内容一致
+  cleanup:
+  - op: delete
+    key: mp/known.bin
+  - op: delete
+    key: mp/unknown.bin
+  env: local
+- id: MP-06
+  title: 0 字节对象不触发分片路径且上传成功
+  core: false
+  requires:
+  - write_empty
+  steps:
+  - op: put
+    key: mp/zero.bin
+    body: ''
+  - op: get
+    key: mp/zero.bin
+  assert: size=0
+  cleanup:
+  - op: delete
+    key: mp/zero.bin
+  env: local
