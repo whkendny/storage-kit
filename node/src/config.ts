@@ -8,9 +8,9 @@ export const REDACTED = "***";
 const ENV_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 
 export const KNOWN_PROVIDERS = new Set([
-  "cos", "csp", "obs", "oss", "eos", "s3", "minio", "ceph-rgw", "fs", "memory",
+  "cos", "csp", "obs", "oss", "tos", "s3", "minio", "ceph-rgw", "fs", "memory",
 ]);
-export const ENDPOINT_REQUIRED = new Set(["csp", "eos", "minio", "ceph-rgw"]);
+export const ENDPOINT_REQUIRED = new Set(["csp", "tos", "minio", "ceph-rgw"]);
 
 export interface Credentials {
   access_key_id: string;

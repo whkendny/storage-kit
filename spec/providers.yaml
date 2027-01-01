@@ -51,7 +51,7 @@ providers:
       max_part: 5GiB
     capability_profile: oss
     status: documented
-  eos:
+  tos:
     scheme: s3
     endpoint_required: true
     key_map:
@@ -61,7 +61,7 @@ providers:
     multipart:
       min_part: 5MiB
       max_part: 5GiB
-    capability_profile: eos
+    capability_profile: tos
     status: unverified
   s3:
     scheme: s3

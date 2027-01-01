@@ -25,7 +25,7 @@ from ..options import GetOptions, ListOptions, PutOptions
 
 PROVIDER_SCHEMES = {
     "cos": "cos", "csp": "cos", "obs": "obs", "oss": "oss",
-    "eos": "s3", "s3": "s3", "minio": "s3", "ceph-rgw": "s3",
+    "tos": "s3", "s3": "s3", "minio": "s3", "ceph-rgw": "s3",
     "fs": "fs", "memory": "memory",
 }
 
@@ -34,7 +34,7 @@ CREDENTIAL_KEYS = {
     "csp": ("secret_id", "secret_key", "security_token"),
     "obs": ("access_key_id", "secret_access_key", "security_token"),
     "oss": ("access_key_id", "access_key_secret", "security_token"),
-    "eos": ("access_key_id", "secret_access_key", "session_token"),
+    "tos": ("access_key_id", "secret_access_key", "session_token"),
     "s3": ("access_key_id", "secret_access_key", "session_token"),
     "minio": ("access_key_id", "secret_access_key", "session_token"),
     "ceph-rgw": ("access_key_id", "secret_access_key", "session_token"),
@@ -88,7 +88,7 @@ def build_operator_config(cfg: StoreConfig) -> dict[str, Any]:
         opts["ca_file"] = cfg.options.ca_file
 
     addr = cfg.addressing or "auto"
-    if cfg.provider in ("obs", "s3", "eos", "minio", "ceph-rgw"):
+    if cfg.provider in ("obs", "s3", "tos", "minio", "ceph-rgw"):
         virtual = addr == "virtual" or (
             addr == "auto" and (
                 (cfg.provider == "s3" and not cfg.endpoint)

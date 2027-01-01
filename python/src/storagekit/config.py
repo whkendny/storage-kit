@@ -16,9 +16,9 @@ REDACTED = "***"
 _ENV_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
 
 KNOWN_PROVIDERS = frozenset({
-    "cos", "csp", "obs", "oss", "eos", "s3", "minio", "ceph-rgw", "fs", "memory",
+    "cos", "csp", "obs", "oss", "tos", "s3", "minio", "ceph-rgw", "fs", "memory",
 })
-ENDPOINT_REQUIRED = frozenset({"csp", "eos", "minio", "ceph-rgw"})
+ENDPOINT_REQUIRED = frozenset({"csp", "tos", "minio", "ceph-rgw"})
 
 
 @dataclass

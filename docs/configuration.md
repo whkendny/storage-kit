@@ -14,10 +14,10 @@
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `provider` | string | `cos` / `csp` / `obs` / `oss` / `eos` / `s3` / `minio` / `ceph-rgw` / `fs` / `memory` |
+| `provider` | string | `cos` / `csp` / `obs` / `oss` / `tos` / `s3` / `minio` / `ceph-rgw` / `fs` / `memory` |
 | `bucket` | string | 除 `fs`、`memory` 外必填 |
 | `region` | string | 区域；`cos` 在未指定 `endpoint` 时必填 |
-| `endpoint` | string | `csp` / `eos` / `minio` / `ceph-rgw` 必填；不得包含凭证、bucket 路径、query 或 fragment |
+| `endpoint` | string | `csp` / `tos` / `minio` / `ceph-rgw` 必填；不得包含凭证、bucket 路径、query 或 fragment |
 | `root` | string | 逻辑根目录，用于限制 key 范围；最终传给 OpenDAL operator |
 | `addressing` | string | `auto` / `path` / `virtual`，默认 `auto`；literal IP + `virtual` 返回 `InvalidArgument` |
 | `credentials` | Credentials | 见下 |

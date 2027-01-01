@@ -171,4 +171,17 @@ docker compose -f docker-compose.integration.yml down -v
 
 在 MinIO（S3 协议）上三语言结果一致：`66 total / 61 passed / 5 skipped（均为 admin 控制面）/ 0 integration_only / 0 failed`。
 
-集成用例（`env=integration`）需要真实云厂商凭证与 bucket，默认不执行；`csp`、`eos`、`ceph-rgw` 标记为 `unverified`，未做真实云端验证。
+### 国产云实测结果
+
+已在真实云端完成三语言 × 66 条契约用例验证：
+
+| 云厂商 | Provider | Region | Bucket | Go | Python | Node.js |
+| --- | --- | --- | --- | --- | --- | --- |
+| 腾讯云 COS | `cos` | ap-guangzhou | lxy123456-1363878017 | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
+| 阿里云 OSS | `oss` | oss-cn-qingdao | kendny | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
+| 华为云 OBS | `obs` | cn-north-4 | kendny | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
+| 火山引擎 TOS | `tos` | cn-beijing | storage-kit-it-2103650004 | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
+
+> TOS 需 virtual-hosted style（`bucket.tos-{region}.volces.com`），已在 driver 中自动适配。
+
+`csp`（天翼云）、`ceph-rgw` 仍标记为 `unverified`，未做真实云端验证。

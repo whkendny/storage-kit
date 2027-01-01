@@ -12,7 +12,7 @@ import type { GetParams, ListParams, PutParams } from "../options";
 
 export const PROVIDER_SCHEMES: Record<string, string> = {
   cos: "cos", csp: "cos", obs: "obs", oss: "oss",
-  eos: "s3", s3: "s3", minio: "s3", "ceph-rgw": "s3",
+  tos: "s3", s3: "s3", minio: "s3", "ceph-rgw": "s3",
   fs: "fs", memory: "memory",
 };
 
@@ -21,7 +21,7 @@ const CREDENTIAL_KEYS: Record<string, [string, string, string]> = {
   csp: ["secret_id", "secret_key", "security_token"],
   obs: ["access_key_id", "secret_access_key", "security_token"],
   oss: ["access_key_id", "access_key_secret", "security_token"],
-  eos: ["access_key_id", "secret_access_key", "session_token"],
+  tos: ["access_key_id", "secret_access_key", "session_token"],
   s3: ["access_key_id", "secret_access_key", "session_token"],
   minio: ["access_key_id", "secret_access_key", "session_token"],
   "ceph-rgw": ["access_key_id", "secret_access_key", "session_token"],
@@ -62,7 +62,7 @@ export function buildOperatorOptions(cfg: StoreConfig): Record<string, string> {
   if (cfg.options?.ca_file) opts.ca_file = cfg.options.ca_file;
 
   const addr = cfg.addressing ?? "auto";
-  if (["obs", "s3", "eos", "minio", "ceph-rgw"].includes(cfg.provider)) {
+  if (["obs", "s3", "tos", "minio", "ceph-rgw"].includes(cfg.provider)) {
     const virtual = addr === "virtual" || (addr === "auto" && (
       (cfg.provider === "s3" && !cfg.endpoint) ||
       (cfg.provider === "obs" && endpoint.includes(".myhuaweicloud.com"))

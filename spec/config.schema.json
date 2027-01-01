@@ -22,7 +22,7 @@
       "properties": {
         "provider": {
           "type": "string",
-          "enum": ["cos", "csp", "obs", "oss", "eos", "s3", "minio", "ceph-rgw", "fs", "memory"]
+          "enum": ["cos", "csp", "obs", "oss", "tos", "s3", "minio", "ceph-rgw", "fs", "memory"]
         },
         "bucket": { "type": "string", "minLength": 1 },
         "region": { "type": "string", "minLength": 1 },

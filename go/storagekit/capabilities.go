@@ -177,7 +177,7 @@ func declaredProfile(provider string) Capabilities {
 			CapCopy: true, CapDelete: true, CapPresignGet: true, CapPresignPut: true,
 			CapWriteIfNotExists: true, CapUserMetadata: true,
 		},
-		"eos": {
+		"tos": {
 			CapStat: true, CapRead: true, CapReadRange: true, CapWrite: true, CapWriteEmpty: true,
 			CapWriteStream: true, CapWriteMultipart: true, CapList: true, CapListRecursive: true,
 			CapCopy: true, CapDelete: true, CapPresignGet: true, CapPresignPut: true,
@@ -220,7 +220,7 @@ func declaredProfile(provider string) Capabilities {
 	switch provider {
 	case "cos", "csp":
 		c.MinPart = 1024 * 1024
-	case "obs", "eos", "s3", "minio", "ceph-rgw":
+	case "obs", "tos", "s3", "minio", "ceph-rgw":
 		c.MinPart = 5 * 1024 * 1024
 	case "oss":
 		c.MinPart = 100 * 1024

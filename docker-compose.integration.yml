@@ -1,5 +1,7 @@
-# Integration-test backend: MinIO (S3-compatible), used by `make conformance-integration`.
-# Uses bitnamilegacy/minio:latest (bundles mc; auto-creates the bucket at startup).
+# Integration-test backends: 多个 S3 兼容存储模拟器。
+# 用法：make conformance-integration（默认 MinIO）
+#       IT_ENDPOINT=http://127.0.0.1:8333 make conformance-integration（SeaweedFS）
+#       IT_ENDPOINT=http://127.0.0.1:4566 make conformance-integration（Localstack S3）
 services:
   minio:
     image: bitnamilegacy/minio:latest
@@ -16,3 +18,34 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3
+    ports:
+      - "8333:8333"   # S3 API
+      - "8080:8080"   # Filer UI
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8333/ || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - seaweedfs-data:/data
+
+  localstack:
+    image: localstack/localstack:latest
+    ports:
+      - "4566:4566"   # S3 API (edge port)
+    environment:
+      - SERVICES=s3
+      - DEFAULT_REGION=us-east-1
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:4566/_localstack/health || exit 1"]
+      interval: 3s
+      timeout: 10s
+      retries: 30
+
+volumes:
+  seaweedfs-data:

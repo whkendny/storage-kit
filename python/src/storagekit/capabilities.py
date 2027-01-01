@@ -96,7 +96,7 @@ _PROFILES: dict[str, dict[str, bool]] = {
     "csp": {},
     "obs": {**_BASE_CLOUD, WRITE_IF_NOT_EXISTS: False},
     "oss": {**_BASE_CLOUD},
-    "eos": {**_BASE_CLOUD},
+    "tos": {**_BASE_CLOUD},
     "s3": {**_BASE_CLOUD},
     "minio": {**_BASE_CLOUD},
     "ceph-rgw": {**_BASE_CLOUD},
@@ -114,7 +114,7 @@ _PROFILES: dict[str, dict[str, bool]] = {
 
 _MIN_PART = {
     "cos": 1 << 20, "csp": 1 << 20, "obs": 5 << 20, "oss": 100 << 10,
-    "eos": 5 << 20, "s3": 5 << 20, "minio": 5 << 20, "ceph-rgw": 5 << 20,
+    "tos": 5 << 20, "s3": 5 << 20, "minio": 5 << 20, "ceph-rgw": 5 << 20,
 }
 
 

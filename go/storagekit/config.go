@@ -234,7 +234,7 @@ func (c StoreConfig) AmbientCredentialsAllowed() bool {
 
 func knownProvider(p string) bool {
 	switch p {
-	case "cos", "csp", "obs", "oss", "eos", "s3", "minio", "ceph-rgw", "fs", "memory":
+	case "cos", "csp", "obs", "oss", "tos", "s3", "minio", "ceph-rgw", "fs", "memory":
 		return true
 	}
 	return false
@@ -242,7 +242,7 @@ func knownProvider(p string) bool {
 
 func endpointRequired(p string) bool {
 	switch p {
-	case "csp", "eos", "minio", "ceph-rgw":
+	case "csp", "tos", "minio", "ceph-rgw":
 		return true
 	}
 	return false

@@ -15,7 +15,7 @@ import (
 
 var providerSchemes = map[string]string{
 	"cos": "cos", "csp": "cos", "obs": "obs", "oss": "oss",
-	"eos": "s3", "s3": "s3", "minio": "s3", "ceph-rgw": "s3",
+	"tos": "s3", "s3": "s3", "minio": "s3", "ceph-rgw": "s3",
 	"fs": "fs", "memory": "memory",
 }
 
@@ -24,7 +24,7 @@ var credentialKeys = map[string]struct{ id, secret, token string }{
 	"csp":      {"secret_id", "secret_key", "security_token"},
 	"obs":      {"access_key_id", "secret_access_key", "security_token"},
 	"oss":      {"access_key_id", "access_key_secret", "security_token"},
-	"eos":      {"access_key_id", "secret_access_key", "session_token"},
+	"tos":      {"access_key_id", "secret_access_key", "session_token"},
 	"s3":       {"access_key_id", "secret_access_key", "session_token"},
 	"minio":    {"access_key_id", "secret_access_key", "session_token"},
 	"ceph-rgw": {"access_key_id", "secret_access_key", "session_token"},
@@ -95,6 +95,8 @@ func buildOperatorOptions(cfg storagekit.StoreConfig) (od.OperatorOptions, error
 			endpoint = "https://obs." + cfg.Region + ".myhuaweicloud.com"
 		case "oss":
 			endpoint = "https://oss-" + cfg.Region + ".aliyuncs.com"
+		case "tos":
+			endpoint = "https://tos-" + cfg.Region + ".volces.com"
 		}
 	}
 	if endpoint != "" {
@@ -127,7 +129,7 @@ func applyAddressing(cfg storagekit.StoreConfig, opts od.OperatorOptions) error 
 		addr = "auto"
 	}
 	switch cfg.Provider {
-	case "obs", "s3", "eos", "minio", "ceph-rgw":
+	case "obs", "s3", "tos", "minio", "ceph-rgw":
 		virtual := false
 		switch addr {
 		case "virtual":
@@ -157,6 +159,10 @@ func isVirtualHostDefault(cfg storagekit.StoreConfig) bool {
 	}
 	if cfg.Provider == "obs" && cfg.Endpoint != "" &&
 		(strings.Contains(cfg.Endpoint, ".myhuaweicloud.com") || strings.Contains(cfg.Endpoint, ".huaweicloud.com")) {
+		return true
+	}
+	// 火山引擎 TOS (tos) requires virtual-hosted style: bucket.endpoint/key
+	if cfg.Provider == "tos" {
 		return true
 	}
 	return false

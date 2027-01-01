@@ -100,7 +100,7 @@ const PROFILES: Record<string, Partial<Record<Capability, boolean>>> = {
   csp: {},
   obs: { ...BASE_CLOUD, write_if_not_exists: false },
   oss: { ...BASE_CLOUD },
-  eos: { ...BASE_CLOUD },
+  tos: { ...BASE_CLOUD },
   s3: { ...BASE_CLOUD },
   minio: { ...BASE_CLOUD },
   "ceph-rgw": { ...BASE_CLOUD },
@@ -118,7 +118,7 @@ const PROFILES: Record<string, Partial<Record<Capability, boolean>>> = {
 
 const MIN_PART: Record<string, number> = {
   cos: 1 << 20, csp: 1 << 20, obs: 5 << 20, oss: 100 << 10,
-  eos: 5 << 20, s3: 5 << 20, minio: 5 << 20, "ceph-rgw": 5 << 20,
+  tos: 5 << 20, s3: 5 << 20, minio: 5 << 20, "ceph-rgw": 5 << 20,
 };
 
 export function declaredCapabilities(provider: string, scheme = provider): Capabilities {

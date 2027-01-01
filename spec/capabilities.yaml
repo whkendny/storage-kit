@@ -114,7 +114,7 @@ profiles:
     delete_max_size: 1000
     list_page_max: 1000
     presign_max_ttl_seconds: 604800
-  eos:
+  tos:
     stat: true
     read: true
     read_range: true
