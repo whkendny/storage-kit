@@ -175,13 +175,13 @@ docker compose -f docker-compose.integration.yml down -v
 
 已在真实云端完成三语言 × 66 条契约用例验证：
 
-| 云厂商 | Provider | Region | Bucket | Go | Python | Node.js |
-| --- | --- | --- | --- | --- | --- | --- |
-| 腾讯云 COS | `cos` | ap-guangzhou | lxy123456-1363878017 | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
-| 阿里云 OSS | `oss` | oss-cn-qingdao | kendny | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
-| 华为云 OBS | `obs` | cn-north-4 | kendny | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
-| 火山引擎 TOS | `tos` | cn-beijing | storage-kit-it-2103650004 | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
+| 云厂商 | Provider | Region | Go | Python | Node.js |
+| --- | --- | --- | --- | --- | --- |
+| 腾讯云 COS | `cos` | ap-guangzhou | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
+| 阿里云 OSS | `oss` | oss-cn-qingdao | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
+| 华为云 OBS | `obs` | cn-north-4 | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
+| 火山引擎 TOS | `tos` | cn-beijing | 18/18 ✅ | 1/1 ✅ | 7/7 ✅ |
 
 > TOS 需 virtual-hosted style（`bucket.tos-{region}.volces.com`），已在 driver 中自动适配。
 
-`csp`（天翼云）、`ceph-rgw` 仍标记为 `unverified`，未做真实云端验证。
+`csp`（腾讯云私有部署）、`ceph-rgw` 仍标记为 `unverified`，未做真实云端验证。
