@@ -10,7 +10,7 @@ import (
 	"time"
 
 	od "github.com/apache/opendal/bindings/go"
-	"github.com/leoxxxu/storage-kit/go/storagekit"
+	"github.com/storage-kit/storage-kit/go/storagekit"
 )
 
 var providerSchemes = map[string]string{

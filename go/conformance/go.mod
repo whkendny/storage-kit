@@ -1,10 +1,10 @@
-module github.com/leoxxxu/storage-kit/go/conformance
+module github.com/storage-kit/storage-kit/go/conformance
 
 go 1.26.0
 
 require (
-	github.com/leoxxxu/storage-kit/go v0.0.0
-	github.com/leoxxxu/storage-kit/go/adapter/opendal v0.0.0
+	github.com/storage-kit/storage-kit/go v0.0.0
+	github.com/storage-kit/storage-kit/go/adapter/opendal v0.0.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -20,6 +20,6 @@ require (
 	opendal.apache.org/go/artifacts/windows-arm64 v0.60.0 // indirect
 )
 
-replace github.com/leoxxxu/storage-kit/go => ../
+replace github.com/storage-kit/storage-kit/go => ../
 
-replace github.com/leoxxxu/storage-kit/go/adapter/opendal => ../adapter/opendal
+replace github.com/storage-kit/storage-kit/go/adapter/opendal => ../adapter/opendal

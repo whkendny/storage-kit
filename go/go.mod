@@ -1,4 +1,4 @@
-module github.com/leoxxxu/storage-kit/go
+module github.com/storage-kit/storage-kit/go
 
 go 1.26
 

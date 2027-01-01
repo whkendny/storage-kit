@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leoxxxu/storage-kit/go/storagekit"
+	"github.com/storage-kit/storage-kit/go/storagekit"
 )
 
 var ctx = context.Background()

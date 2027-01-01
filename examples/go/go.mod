@@ -1,10 +1,10 @@
-module github.com/leoxxxu/storage-kit/examples/go
+module github.com/storage-kit/storage-kit/examples/go
 
 go 1.26.0
 
 require (
-	github.com/leoxxxu/storage-kit/go v0.0.0
-	github.com/leoxxxu/storage-kit/go/adapter/opendal v0.0.0
+	github.com/storage-kit/storage-kit/go v0.0.0
+	github.com/storage-kit/storage-kit/go/adapter/opendal v0.0.0
 )
 
 require (
@@ -20,6 +20,6 @@ require (
 	opendal.apache.org/go/artifacts/windows-arm64 v0.60.0 // indirect
 )
 
-replace github.com/leoxxxu/storage-kit/go => ../../go
+replace github.com/storage-kit/storage-kit/go => ../../go
 
-replace github.com/leoxxxu/storage-kit/go/adapter/opendal => ../../go/adapter/opendal
+replace github.com/storage-kit/storage-kit/go/adapter/opendal => ../../go/adapter/opendal

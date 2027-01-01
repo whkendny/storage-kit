@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leoxxxu/storage-kit/go/storagekit"
+	"github.com/storage-kit/storage-kit/go/storagekit"
 )
 
 func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }

@@ -3,7 +3,7 @@ package opendal
 import (
 	"testing"
 
-	"github.com/leoxxxu/storage-kit/go/storagekit"
+	"github.com/storage-kit/storage-kit/go/storagekit"
 )
 
 func baseCfg(provider string) storagekit.StoreConfig {

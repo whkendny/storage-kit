@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/leoxxxu/storage-kit/spec/config.schema.json",
+  "$id": "https://github.com/storage-kit/storage-kit/spec/config.schema.json",
   "title": "storage-kit configuration",
   "type": "object",
   "required": ["version", "stores"],

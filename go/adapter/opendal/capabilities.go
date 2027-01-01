@@ -2,7 +2,7 @@ package opendal
 
 import (
 	od "github.com/apache/opendal/bindings/go"
-	"github.com/leoxxxu/storage-kit/go/storagekit"
+	"github.com/storage-kit/storage-kit/go/storagekit"
 )
 
 func declaredIntersectProbed(provider string, c *od.Capability) storagekit.Capabilities {

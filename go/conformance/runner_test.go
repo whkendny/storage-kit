@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leoxxxu/storage-kit/go/storagekit"
-	_ "github.com/leoxxxu/storage-kit/go/adapter/opendal"
+	"github.com/storage-kit/storage-kit/go/storagekit"
+	_ "github.com/storage-kit/storage-kit/go/adapter/opendal"
 	"gopkg.in/yaml.v3"
 )
 
