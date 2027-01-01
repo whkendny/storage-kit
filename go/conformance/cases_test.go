@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
@@ -278,13 +279,87 @@ func executeCase(t *testing.T, c Case, s storagekit.Store, caps storagekit.Capab
 		}
 
 	// ---- PRE ----
+	case "PRE-01":
+		put(t, s, "pre/1", "x")
+		req, err := s.PresignGet(ctx, "pre/1", time.Minute)
+		must(t, err)
+		if req.Method != "GET" || !strings.HasPrefix(req.URL, "http") {
+			t.Fatalf("method=%s url=%q", req.Method, req.URL)
+		}
+		for k := range req.Headers {
+			if strings.EqualFold(k, "Authorization") {
+				t.Fatal("presign GET leaked Authorization header")
+			}
+		}
+	case "PRE-02":
+		payload := "signed-payload"
+		put(t, s, "pre/2", payload)
+		req, err := s.PresignGet(ctx, "pre/2", time.Minute)
+		must(t, err)
+		resp, err := http.Get(req.URL)
+		must(t, err)
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || string(b) != payload {
+			t.Fatalf("status=%d body=%q", resp.StatusCode, b)
+		}
+	case "PRE-03":
+		payload := "presigned-put-payload"
+		req, err := s.PresignPut(ctx, "pre/3", time.Minute)
+		must(t, err)
+		hr, err := http.NewRequest(http.MethodPut, req.URL, strings.NewReader(payload))
+		must(t, err)
+		for k, v := range req.Headers {
+			hr.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(hr)
+		must(t, err)
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode/100 != 2 {
+			t.Fatalf("presigned put status=%d", resp.StatusCode)
+		}
+		if got := get(t, s, "pre/3"); got != payload {
+			t.Fatalf("body=%q want %q", got, payload)
+		}
+	case "PRE-04":
+		put(t, s, "pre/4", "x")
+		maxTTL := s.Capabilities().MaxPresignTTLFor()
+		for _, ttl := range []time.Duration{0, -time.Second, maxTTL + time.Second} {
+			_, err := s.PresignGet(ctx, "pre/4", ttl)
+			checkCode(t, err, storagekit.InvalidArgument)
+		}
+		req, err := s.PresignGet(ctx, "pre/4", time.Minute)
+		must(t, err)
+		if drift := req.ExpiresAt.Sub(time.Now().Add(time.Minute)); drift > 2*time.Second || drift < -2*time.Second {
+			t.Fatalf("expires drift %v", drift)
+		}
 	case "PRE-05":
-		_, err := s.PresignGet(ctx, "pre/x", time.Minute)
+		st, err := storagekit.NewStore(fsConfig(), &noopBackend{caps: storagekit.DeclaredCapabilities("csp")})
+		must(t, err)
+		_, err = st.PresignGet(ctx, "pre/x", time.Minute)
 		checkCode(t, err, storagekit.Unsupported)
-		_, err = s.PresignPut(ctx, "pre/x", time.Minute)
+		_, err = st.PresignPut(ctx, "pre/x", time.Minute)
 		checkCode(t, err, storagekit.Unsupported)
-	case "PRE-01", "PRE-04", "PRE-02", "PRE-03", "PRE-06":
-		t.Fatal("integration/presign capability case must be gated")
+	case "PRE-06":
+		put(t, s, "pre/6", "expire-me")
+		req, err := s.PresignGet(ctx, "pre/6", 2*time.Second)
+		must(t, err)
+		resp, err := http.Get(req.URL)
+		must(t, err)
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("fresh presign status=%d", resp.StatusCode)
+		}
+		time.Sleep(3 * time.Second)
+		resp, err = http.Get(req.URL)
+		must(t, err)
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("expired presign status=%d", resp.StatusCode)
+		}
 
 	// ---- MP ----
 	case "MP-01":
@@ -382,6 +457,17 @@ func executeCase(t *testing.T, c Case, s storagekit.Store, caps storagekit.Capab
 	case "ERR-01":
 		_, err := s.Get(ctx, "err/missing")
 		checkCode(t, err, storagekit.NotFound)
+	case "ERR-02":
+		badCfg, ok := integrationConfig()
+		if !ok {
+			t.Skip("integration backend not configured")
+		}
+		badCfg.Credentials.SecretAccessKey = "wrong-secret-it"
+		badStore, err := storagekit.Open(badCfg)
+		must(t, err)
+		defer badStore.Close()
+		_, err = badStore.Get(ctx, "err/anything")
+		checkCode(t, err, storagekit.AccessDenied)
 	case "ERR-03":
 		keys := []string{"", "a\x00b", ".", "..", "a/../b", strings.Repeat("x", 1025)}
 		for _, k := range keys {
@@ -389,7 +475,9 @@ func executeCase(t *testing.T, c Case, s storagekit.Store, caps storagekit.Capab
 			checkCode(t, err, storagekit.InvalidArgument)
 		}
 	case "ERR-04":
-		_, err := s.PresignGet(ctx, "err/x", time.Minute)
+		st, err := storagekit.NewStore(fsConfig(), &noopBackend{caps: storagekit.DeclaredCapabilities("csp")})
+		must(t, err)
+		_, err = st.PresignGet(ctx, "err/x", time.Minute)
 		checkCode(t, err, storagekit.Unsupported)
 	case "ERR-05":
 		f := &faultBackend{caps: caps, seq: []error{storagekit.NewError(storagekit.Throttled, "fs", "Get", "", nil), nil}}

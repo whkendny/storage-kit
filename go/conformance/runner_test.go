@@ -81,6 +81,31 @@ func fsConfig() storagekit.StoreConfig {
 	}
 }
 
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+// integrationConfig returns the real-backend config (Docker MinIO etc.),
+// enabled by SK_IT_ENDPOINT.
+func integrationConfig() (storagekit.StoreConfig, bool) {
+	if os.Getenv("SK_IT_ENDPOINT") == "" {
+		return storagekit.StoreConfig{}, false
+	}
+	return storagekit.StoreConfig{
+		Provider: envOr("SK_IT_PROVIDER", "minio"),
+		Bucket:   envOr("SK_IT_BUCKET", "storage-kit-it"),
+		Region:   envOr("SK_IT_REGION", "us-east-1"),
+		Endpoint: os.Getenv("SK_IT_ENDPOINT"),
+		Credentials: storagekit.Credentials{
+			AccessKeyID:     envOr("SK_IT_ACCESS_KEY", "minioadmin"),
+			SecretAccessKey: envOr("SK_IT_SECRET_KEY", "minioadmin"),
+		},
+	}, true
+}
+
 func runCleanup(t *testing.T, s storagekit.Store, cleanup []map[string]any) {
 	t.Helper()
 	for _, step := range cleanup {
@@ -101,31 +126,61 @@ func runCleanupPrefix(t *testing.T, s storagekit.Store, prefix string) {
 	}
 }
 
+// caseKeys collects every key referenced by steps + cleanup, so a runner can
+// pre-clean leftovers of a previous failed run (Delete is idempotent).
+func caseKeys(c Case) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, m := range append(append([]map[string]any{}, c.Steps...), c.Cleanup...) {
+		if k, ok := m["key"].(string); ok && k != "" && !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+func cleanCaseKeys(t *testing.T, s storagekit.Store, c Case) {
+	t.Helper()
+	for _, k := range caseKeys(c) {
+		_ = s.Delete(context.Background(), k)
+	}
+}
+
 func joinStrings(ss []string, sep string) string { return strings.Join(ss, sep) }
 
-// TestConformanceFS runs the full 66-case catalog against the fs backend.
+// TestConformanceFS runs the full 66-case catalog against the fs backend,
+// or against the real integration backend when SK_IT_ENDPOINT is set.
 func TestConformanceFS(t *testing.T) {
 	cases := loadCases(t)
+	cfg, integrationMode := integrationConfig()
+	provider := "fs"
+	if !integrationMode {
+		cfg = fsConfig()
+	} else {
+		provider = cfg.Provider
+	}
 	out := os.Getenv("SK_CONFORMANCE_REPORT")
 	if out == "" {
-		out = "conformance-report-fs.json"
+		out = "conformance-report-" + provider + ".json"
 	}
 	if abs, err := filepath.Abs(out); err == nil {
 		out = abs
 	}
 	t.Chdir(t.TempDir())
-	s, err := storagekit.Open(fsConfig())
+	s, err := storagekit.Open(cfg)
 	if err != nil {
-		t.Fatalf("open fs store: %v", err)
+		t.Fatalf("open %s store: %v", provider, err)
 	}
 	defer s.Close()
 	caps := s.Capabilities()
-	report := Report{Provider: "fs", Language: "go", Total: len(cases), GeneratedAt: time.Now().UTC(), Results: make([]Result, 0, len(cases))}
+	report := Report{Provider: provider, Language: "go", Total: len(cases), GeneratedAt: time.Now().UTC(), Results: make([]Result, 0, len(cases))}
 
 	for _, c := range cases {
 		// Clean isolated namespace per case.
 		runCleanupPrefix(t, s, c.ID)
-		if c.Env == "integration" {
+		cleanCaseKeys(t, s, c)
+		if c.Env == "integration" && !integrationMode {
 			report.IntegrationOnly++
 			report.Results = append(report.Results, Result{ID: c.ID, Title: c.Title, Status: "integration_only", Reason: "requires HTTP presign or real cloud credentials"})
 			continue

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import io
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
@@ -253,7 +253,7 @@ class OpenDALBackend(_OpenDALBackendBase):
             if p.token:
                 kw["start_after"] = p.token
             if p.page_size < (1 << 30):
-                kw["limit"] = p.page_size
+                kw["limit"] = p.page_size + 1
             entries = self.op.list(prefix, **kw)
             items: list[ObjectInfo] = []
             next_token = ""
@@ -262,7 +262,7 @@ class OpenDALBackend(_OpenDALBackendBase):
                 if path.endswith("/") or (entry.metadata and entry.metadata.is_dir):
                     continue
                 if len(items) >= p.page_size:
-                    next_token = path
+                    next_token = items[-1].key  # resume from last returned key (start-after is exclusive)
                     break
                 items.append(_object_info(path, entry.metadata))
             return ListPage(items=items, next_token=next_token)
@@ -286,7 +286,7 @@ class OpenDALBackend(_OpenDALBackendBase):
             req = self.op.presign_read(key, int(ttl))
             return PresignedRequest(
                 method=req.method or "GET", url=req.url,
-                headers=dict(req.headers or {}), expires_at=utcnow(),
+                headers=dict(req.headers or {}), expires_at=utcnow() + timedelta(seconds=ttl),
             )
         except Exception as exc:
             raise map_error(exc, self.provider, "PresignGet", key) from exc
@@ -297,7 +297,7 @@ class OpenDALBackend(_OpenDALBackendBase):
             req = self.op.presign_write(key, int(ttl), **kw)
             return PresignedRequest(
                 method=req.method or "PUT", url=req.url,
-                headers=dict(req.headers or {}), expires_at=utcnow(),
+                headers=dict(req.headers or {}), expires_at=utcnow() + timedelta(seconds=ttl),
             )
         except Exception as exc:
             raise map_error(exc, self.provider, "PresignPut", key) from exc
@@ -344,7 +344,7 @@ class AsyncOpenDALBackend(_OpenDALBackendBase):
             if p.token:
                 kw["start_after"] = p.token
             if p.page_size < (1 << 30):
-                kw["limit"] = p.page_size
+                kw["limit"] = p.page_size + 1
             lister = await self.op.list(prefix, **kw)
             items: list[ObjectInfo] = []
             next_token = ""
@@ -353,7 +353,7 @@ class AsyncOpenDALBackend(_OpenDALBackendBase):
                 if path.endswith("/") or (entry.metadata and entry.metadata.is_dir):
                     continue
                 if len(items) >= p.page_size:
-                    next_token = path
+                    next_token = items[-1].key  # resume from last returned key (start-after is exclusive)
                     break
                 items.append(_object_info(path, entry.metadata))
             return ListPage(items=items, next_token=next_token)
@@ -376,7 +376,7 @@ class AsyncOpenDALBackend(_OpenDALBackendBase):
         try:
             req = await self.op.presign_read(key, int(ttl))
             return PresignedRequest(method=req.method or "GET", url=req.url,
-                                    headers=dict(req.headers or {}), expires_at=utcnow())
+                                    headers=dict(req.headers or {}), expires_at=utcnow() + timedelta(seconds=ttl))
         except Exception as exc:
             raise map_error(exc, self.provider, "PresignGet", key) from exc
 
@@ -385,7 +385,7 @@ class AsyncOpenDALBackend(_OpenDALBackendBase):
             kw = {"content_type": p.content_type} if p.content_type else {}
             req = await self.op.presign_write(key, int(ttl), **kw)
             return PresignedRequest(method=req.method or "PUT", url=req.url,
-                                    headers=dict(req.headers or {}), expires_at=utcnow())
+                                    headers=dict(req.headers or {}), expires_at=utcnow() + timedelta(seconds=ttl))
         except Exception as exc:
             raise map_error(exc, self.provider, "PresignPut", key) from exc
 

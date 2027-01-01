@@ -132,7 +132,9 @@ func (b *backend) List(ctx context.Context, prefix string, p storagekit.ListPara
 			continue
 		}
 		if len(items) >= p.PageSize {
-			next = path // extra entry exists -> emit next_token
+			// An extra entry exists: resume from the last returned key
+			// (S3 start-after is exclusive).
+			next = items[len(items)-1].Key
 			break
 		}
 		items = append(items, objectInfo(path, meta))

@@ -7,8 +7,11 @@ import json
 import os
 import threading
 import time
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from storagekit import (
@@ -23,6 +26,34 @@ from storagekit.store import StoreImpl
 
 def fs_config(root: str = "") -> StoreConfig:
     return StoreConfig(provider="fs", credentials=Credentials("local", "local"), root=root)
+
+
+def integration_config(root: str = "") -> StoreConfig:
+    """Config for the real backend (Docker MinIO etc.), enabled by SK_IT_ENDPOINT."""
+    return StoreConfig(
+        provider=os.environ.get("SK_IT_PROVIDER", "minio"),
+        bucket=os.environ.get("SK_IT_BUCKET", "storage-kit-it"),
+        region=os.environ.get("SK_IT_REGION", "us-east-1"),
+        endpoint=os.environ["SK_IT_ENDPOINT"],
+        credentials=Credentials(
+            os.environ.get("SK_IT_ACCESS_KEY", "minioadmin"),
+            os.environ.get("SK_IT_SECRET_KEY", "minioadmin"),
+        ),
+        root=root,
+    )
+
+
+def http_request(method: str, url: str, headers: dict[str, str] | None = None,
+                 body: bytes | None = None) -> tuple[int, bytes]:
+    """Independent HTTP client, never touches storage-kit internals."""
+    req = urllib.request.Request(url, data=body, method=method)
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
 
 
 def check_code(err: BaseException, want: str) -> None:
@@ -292,14 +323,61 @@ stores:
         put(s, "列表 中文/一", b"1")
         assert "列表 中文/一" in keys(s, "列表 中文/")
 
+    elif cid == "PRE-01":
+        put(s, "pre/1", b"x")
+        req = s.presign_get("pre/1", 60)
+        assert req.method == "GET" and req.url.startswith("http"), req
+        assert all(k.lower() != "authorization" for k in req.headers), req.headers
+        assert req.expires_at is not None
+
+    elif cid == "PRE-02":
+        body = b"signed-payload"
+        put(s, "pre/2", body)
+        req = s.presign_get("pre/2", 60)
+        status, data = http_request("GET", req.url, req.headers)
+        assert status == 200 and data == body, (status, data)
+
+    elif cid == "PRE-03":
+        payload = b"presigned-put-payload"
+        req = s.presign_put("pre/3", 60)
+        status, _ = http_request(req.method or "PUT", req.url, req.headers, payload)
+        assert status in (200, 201), status
+        assert get(s, "pre/3") == payload
+
+    elif cid == "PRE-04":
+        put(s, "pre/4", b"x")
+        max_ttl = s.capabilities().max_presign_ttl_for()
+        for ttl in (0, -1, max_ttl + 1):
+            try:
+                s.presign_get("pre/4", ttl)
+            except StorageError as err:
+                check_code(err, "InvalidArgument")
+            else:
+                raise AssertionError(f"expected InvalidArgument, ttl={ttl}")
+        req = s.presign_get("pre/4", 60)
+        drift = abs((req.expires_at - (datetime.now(timezone.utc) + timedelta(seconds=60))).total_seconds())
+        assert drift <= 2, drift
+
     elif cid == "PRE-05":
-        for fn in (lambda: s.presign_get("pre/x", 60), lambda: s.presign_put("pre/x", 60)):
+        b = _NoopBackend(declared_capabilities("csp"))
+        st = StoreImpl(fs_config(), b)
+        for fn in (lambda: st.presign_get("pre/x", 60), lambda: st.presign_put("pre/x", 60)):
             try:
                 fn()
             except StorageError as err:
                 check_code(err, "Unsupported")
             else:
                 raise AssertionError("expected Unsupported")
+        assert b.calls == 0
+
+    elif cid == "PRE-06":
+        put(s, "pre/6", b"expire-me")
+        req = s.presign_get("pre/6", 2)
+        status, _ = http_request("GET", req.url, req.headers)
+        assert status == 200, status
+        time.sleep(3.5)
+        status, _ = http_request("GET", req.url, req.headers)
+        assert status == 403, status
 
     elif cid == "MP-01":
         data = pattern(17 << 20)
@@ -383,6 +461,19 @@ stores:
             check_code(err, "NotFound")
         else:
             raise AssertionError("expected NotFound")
+
+    elif cid == "ERR-02":
+        cfg = integration_config()
+        bad = replace(cfg, credentials=Credentials(cfg.credentials.access_key_id, "wrong-secret-it"))
+        bad_store = open_store(bad)
+        try:
+            bad_store.get("err/anything")
+        except StorageError as err:
+            check_code(err, "AccessDenied")
+        else:
+            raise AssertionError("expected AccessDenied")
+        finally:
+            bad_store.close()
     elif cid == "ERR-03":
         for key in ("", "a\x00b", ".", "..", "a/../b", "x" * 1025):
             try:
@@ -392,8 +483,9 @@ stores:
             else:
                 raise AssertionError(f"expected InvalidArgument for {key!r}")
     elif cid == "ERR-04":
+        st = StoreImpl(fs_config(), _NoopBackend(declared_capabilities("csp")))
         try:
-            s.presign_get("err/x", 60)
+            st.presign_get("err/x", 60)
         except StorageError as err:
             check_code(err, "Unsupported")
         else:

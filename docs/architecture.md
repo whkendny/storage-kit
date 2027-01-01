@@ -64,3 +64,9 @@ Go 与 Python 要求显式导入 adapter 以注册 provider；Node 入口自动�
 - 核心用例不允许跳过，失败即测试失败。
 
 每个 runner 输出 `conformance-report-fs.json`，三语言报告结构一致。
+
+## 集成模式
+
+设置 `SK_IT_ENDPOINT`（如 `http://127.0.0.1:9000`）后，三语言 runner 改用真实 backend（`SK_IT_PROVIDER`，默认 `minio`），4 条 `env=integration` 用例从 `integration_only` 变为实际执行；报告文件名切换为 `conformance-report-<provider>.json`。`make conformance-integration` 通过 `docker-compose.integration.yml` 一键启动本地 MinIO 并运行三语言完整套件。
+
+Runner 在每个用例开始前会预清理该用例 steps + cleanup 引用的全部 key（Delete 幂等），避免上一轮失败运行在持久化 backend 上留下脏数据。

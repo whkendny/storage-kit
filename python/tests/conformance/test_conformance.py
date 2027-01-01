@@ -10,7 +10,7 @@ import yaml
 
 from storagekit import open_store
 from storagekit.adapters import opendal  # noqa: F401
-from .cases import execute_case, fs_config
+from .cases import execute_case, fs_config, integration_config
 
 SPEC_DIR = Path(__file__).resolve().parents[3] / "spec" / "conformance"
 
@@ -24,15 +24,47 @@ def load_cases() -> list[dict]:
     return cases
 
 
+def active_config():
+    """Integration mode when SK_IT_ENDPOINT is set (real backend via Docker)."""
+    if os.environ.get("SK_IT_ENDPOINT"):
+        return integration_config()
+    return fs_config()
+
+
+def _cleanup_namespace(s, case_id: str) -> None:
+    """Remove leftovers of a previous run under the case namespace (case-id prefix)."""
+    try:
+        for it in s.list(f"{case_id}/", recursive=True).items:
+            try:
+                s.delete(it.key)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def _cleanup_case_keys(s, case: dict) -> None:
+    """Pre-clean every key referenced by steps + cleanup (Delete is idempotent)."""
+    for step in (case.get("steps") or []) + (case.get("cleanup") or []):
+        key = step.get("key") if isinstance(step, dict) else None
+        if key:
+            try:
+                s.delete(key)
+            except Exception:
+                pass
+
+
 def run_all(report_path: Path | None = None) -> dict:
     cases = load_cases()
     results = []
     failed = skipped = integration_only = passed = 0
-    s = open_store(fs_config())
+    cfg = active_config()
+    integration_mode = bool(os.environ.get("SK_IT_ENDPOINT"))
+    s = open_store(cfg)
     caps = s.capabilities()
     try:
         for c in cases:
-            if c["env"] == "integration":
+            if c["env"] == "integration" and not integration_mode:
                 integration_only += 1
                 results.append({"id": c["id"], "title": c["title"], "status": "integration_only",
                                 "reason": "requires HTTP presign or real cloud credentials"})
@@ -46,6 +78,8 @@ def run_all(report_path: Path | None = None) -> dict:
                 results.append({"id": c["id"], "title": c["title"], "status": "skipped", "reason": reason})
                 continue
             try:
+                _cleanup_namespace(s, c["id"])
+                _cleanup_case_keys(s, c)
                 execute_case(c, s, caps)
                 passed += 1
                 results.append({"id": c["id"], "title": c["title"], "status": "passed"})
@@ -56,12 +90,14 @@ def run_all(report_path: Path | None = None) -> dict:
         s.close()
 
     report = {
-        "provider": "fs", "language": "python", "total": len(cases),
+        "provider": cfg.provider, "language": "python", "total": len(cases),
         "passed": passed, "skipped": skipped, "integration_only": integration_only,
         "failed": failed, "generated_at": datetime.now(timezone.utc).isoformat(),
         "results": results,
     }
-    out = report_path or Path(os.environ.get("SK_CONFORMANCE_REPORT", Path(__file__).resolve().parents[2] / "conformance-report-fs.json"))
+    out = report_path or Path(os.environ.get(
+        "SK_CONFORMANCE_REPORT",
+        Path(__file__).resolve().parents[2] / f"conformance-report-{cfg.provider}.json"))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return report

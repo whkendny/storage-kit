@@ -41,6 +41,28 @@ function fsConfig(root = ""): StoreConfig {
   return { provider: "fs", root, credentials: { access_key_id: "local", secret_access_key: "local" } };
 }
 
+/** Real-backend config (Docker MinIO etc.); enabled by SK_IT_ENDPOINT. */
+function integrationConfig(): StoreConfig | null {
+  if (!process.env.SK_IT_ENDPOINT) return null;
+  return {
+    provider: process.env.SK_IT_PROVIDER || "minio",
+    bucket: process.env.SK_IT_BUCKET || "storage-kit-it",
+    region: process.env.SK_IT_REGION || "us-east-1",
+    endpoint: process.env.SK_IT_ENDPOINT,
+    credentials: {
+      access_key_id: process.env.SK_IT_ACCESS_KEY || "minioadmin",
+      secret_access_key: process.env.SK_IT_SECRET_KEY || "minioadmin",
+    },
+  };
+}
+
+/** Independent HTTP client for presigned requests (never touches storage-kit internals). */
+async function httpRequest(method: string, url: string, headers: Record<string, string> = {}, body?: Uint8Array): Promise<{ status: number; data: Buffer }> {
+  const resp = await fetch(url, { method, headers, body });
+  const data = Buffer.from(await resp.arrayBuffer());
+  return { status: resp.status, data };
+}
+
 function checkCode(err: unknown, want: Code): void {
   assert.equal(err instanceof StorageError ? err.code : `UNKNOWN(${String(err)})`, want);
 }
@@ -61,6 +83,25 @@ async function get(s: Store, key: string, opts?: any): Promise<Buffer> {
 
 async function keys(s: Store, prefix = "", opts?: any): Promise<string[]> {
   return (await s.list(prefix, opts)).items.map((it) => it.key);
+}
+
+/** Remove leftovers of a previous run under the case namespace (case-id prefix). */
+async function cleanupNamespace(s: Store, caseId: string): Promise<void> {
+  try {
+    for (const it of (await s.list(`${caseId}/`, { recursive: true })).items) {
+      await s.delete(it.key).catch(() => {});
+    }
+  } catch {
+    // namespace may not exist yet
+  }
+}
+
+/** Pre-clean every key referenced by steps + cleanup (Delete is idempotent). */
+async function cleanupCaseKeys(s: Store, c: Case): Promise<void> {
+  for (const step of [...(c.steps || []), ...(c.cleanup || [])]) {
+    const key = (step as any)?.key as string | undefined;
+    if (key) await s.delete(key).catch(() => {});
+  }
 }
 
 function pattern(n: number): Buffer {
@@ -215,10 +256,58 @@ async function executeCase(c: Case, s: Store, caps: Capabilities): Promise<void>
     }
     case "LIST-08": { await put(s, "列表 中文/一", "1"); assert.ok((await keys(s, "列表 中文/")).includes("列表 中文/一")); break; }
 
-    case "PRE-05":
-      await assert.rejects(s.presignGet("pre/x", 60), (e: any) => { checkCode(e, "Unsupported"); return true; });
-      await assert.rejects(s.presignPut("pre/x", 60), (e: any) => { checkCode(e, "Unsupported"); return true; });
+    case "PRE-01": {
+      await put(s, "pre/1", "x");
+      const req = await s.presignGet("pre/1", 60);
+      assert.equal(req.method, "GET");
+      assert.ok(req.url.startsWith("http"));
+      assert.ok(Object.keys(req.headers).every((k) => k.toLowerCase() !== "authorization"));
+      assert.ok(req.expires_at);
       break;
+    }
+    case "PRE-02": {
+      const body = Buffer.from("signed-payload");
+      await put(s, "pre/2", body);
+      const req = await s.presignGet("pre/2", 60);
+      const resp = await httpRequest("GET", req.url, req.headers);
+      assert.equal(resp.status, 200);
+      assert.ok(resp.data.equals(body));
+      break;
+    }
+    case "PRE-03": {
+      const payload = Buffer.from("presigned-put-payload");
+      const req = await s.presignPut("pre/3", 60);
+      const resp = await httpRequest(req.method || "PUT", req.url, req.headers, payload);
+      assert.ok(resp.status >= 200 && resp.status < 300, `status=${resp.status}`);
+      assert.ok((await get(s, "pre/3")).equals(payload));
+      break;
+    }
+    case "PRE-04": {
+      await put(s, "pre/4", "x");
+      const maxTTL = caps.maxPresignTtlFor();
+      for (const ttl of [0, -1, maxTTL + 1]) {
+        await assert.rejects(s.presignGet("pre/4", ttl), (e: any) => { checkCode(e, "InvalidArgument"); return true; });
+      }
+      const req = await s.presignGet("pre/4", 60);
+      const drift = Math.abs(new Date(req.expires_at!).getTime() - (Date.now() + 60_000));
+      assert.ok(drift <= 2000, `drift=${drift}ms`);
+      break;
+    }
+    case "PRE-05": {
+      const st = new CoreStore(fsConfig(), new NoopBackend(declaredCapabilities("csp")));
+      await assert.rejects(st.presignGet("pre/x", 60), (e: any) => { checkCode(e, "Unsupported"); return true; });
+      await assert.rejects(st.presignPut("pre/x", 60), (e: any) => { checkCode(e, "Unsupported"); return true; });
+      assert.equal((st.backend as NoopBackend).calls, 0);
+      break;
+    }
+    case "PRE-06": {
+      await put(s, "pre/6", "expire-me");
+      const req = await s.presignGet("pre/6", 2);
+      assert.equal((await httpRequest("GET", req.url, req.headers)).status, 200);
+      await new Promise((r) => setTimeout(r, 3500));
+      assert.equal((await httpRequest("GET", req.url, req.headers)).status, 403);
+      break;
+    }
 
     case "MP-01": {
       const data = pattern(17 << 20); await put(s, "mp/large.bin", data);
@@ -286,12 +375,28 @@ async function executeCase(c: Case, s: Store, caps: Capabilities): Promise<void>
     }
 
     case "ERR-01": await assert.rejects(s.get("err/missing"), (e: any) => { checkCode(e, "NotFound"); return true; }); break;
+    case "ERR-02": {
+      const cfg = integrationConfig();
+      if (!cfg) throw new Error("integration backend not configured");
+      const bad: StoreConfig = { ...cfg, credentials: { ...cfg.credentials, secret_access_key: "wrong-secret-it" } };
+      const badStore = await openStore(bad);
+      try {
+        await assert.rejects(badStore.get("err/anything"), (e: any) => { checkCode(e, "AccessDenied"); return true; });
+      } finally {
+        await badStore.close();
+      }
+      break;
+    }
     case "ERR-03":
       for (const k of ["", "a\x00b", ".", "..", "a/../b", "x".repeat(1025)]) {
         await assert.rejects(put(s, k, "x"), (e: any) => { checkCode(e, "InvalidArgument"); return true; });
       }
       break;
-    case "ERR-04": await assert.rejects(s.presignGet("err/x", 60), (e: any) => { checkCode(e, "Unsupported"); return true; }); break;
+    case "ERR-04": {
+      const st = new CoreStore(fsConfig(), new NoopBackend(declaredCapabilities("csp")));
+      await assert.rejects(st.presignGet("err/x", 60), (e: any) => { checkCode(e, "Unsupported"); return true; });
+      break;
+    }
     case "ERR-05": {
       const st = faultStore(caps, [newError("Throttled", "fs", "Get", ""), null]);
       assert.equal((await get(st, "err/5")).toString(), "ok");
@@ -372,19 +477,22 @@ async function executeCase(c: Case, s: Store, caps: Capabilities): Promise<void>
   }
 }
 
-test("conformance-fs: 66 shared YAML cases", async () => {
+test("conformance: 66 shared YAML cases", async () => {
   const cases = loadCases();
   const origCwd = process.cwd();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sk-node-conf-"));
   process.chdir(tmp);
+  const integrationCfg = integrationConfig();
+  const integrationMode = integrationCfg !== null;
+  const provider = integrationMode ? integrationCfg!.provider : "fs";
   try {
-    const s = await openStore(fsConfig());
+    const s = await openStore(integrationMode ? integrationCfg! : fsConfig());
     const caps = s.capabilities();
     const results: any[] = [];
     let passed = 0, skipped = 0, integrationOnly = 0, failed = 0;
     try {
       for (const c of cases) {
-        if (c.env === "integration") {
+        if (c.env === "integration" && !integrationMode) {
           integrationOnly++;
           results.push({ id: c.id, title: c.title, status: "integration_only", reason: "requires HTTP presign or real cloud credentials" });
           continue;
@@ -398,6 +506,8 @@ test("conformance-fs: 66 shared YAML cases", async () => {
           continue;
         }
         try {
+          await cleanupNamespace(s, c.id);
+          await cleanupCaseKeys(s, c);
           await executeCase(c, s, caps);
           passed++;
           results.push({ id: c.id, title: c.title, status: "passed" });
@@ -410,10 +520,10 @@ test("conformance-fs: 66 shared YAML cases", async () => {
       await s.close();
     }
     const report = {
-      provider: "fs", language: "node", total: cases.length, passed, skipped, integration_only: integrationOnly,
+      provider, language: "node", total: cases.length, passed, skipped, integration_only: integrationOnly,
       failed, generated_at: new Date().toISOString(), results,
     };
-    const out = process.env.SK_CONFORMANCE_REPORT ?? path.resolve(origCwd, "conformance-report-fs.json");
+    const out = process.env.SK_CONFORMANCE_REPORT ?? path.resolve(origCwd, `conformance-report-${provider}.json`);
     fs.writeFileSync(out, JSON.stringify(report, null, 2) + "\n");
     const failures = results.filter((r) => r.status === "failed").map((r) => `${r.id}: ${r.reason}`);
     assert.deepEqual(failures, []);

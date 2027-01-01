@@ -212,7 +212,7 @@ export class OpenDALBackend implements Backend {
     try {
       const opts: { recursive?: boolean; limit?: number; startAfter?: string } = { recursive: p.recursive };
       if (p.token) opts.startAfter = p.token;
-      if (p.pageSize < (1 << 30)) opts.limit = p.pageSize;
+      if (p.pageSize < (1 << 30)) opts.limit = p.pageSize + 1;
       const entries = await this.op.list(prefix, opts);
       const items: ObjectInfo[] = [];
       let next = "";
@@ -221,7 +221,7 @@ export class OpenDALBackend implements Backend {
         const meta = entry.metadata();
         if (path.endsWith("/") || meta?.isDirectory()) continue;
         if (items.length >= p.pageSize) {
-          next = path;
+          next = items[items.length - 1].key; // resume from last returned key (startAfter is exclusive)
           break;
         }
         items.push(objectInfo(path, meta));

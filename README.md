@@ -153,4 +153,22 @@ make examples       # 运行三语言示例
 
 报告文件：`go/conformance/conformance-report-fs.json`、`python/conformance-report-fs.json`、`node/conformance-report-fs.json`。
 
+### 集成测试（真实 backend）
+
+4 条 `env=integration` 用例（`PRE-02` 预签名 GET 实际下载、`PRE-03` 预签名 PUT 上传、`PRE-06` 过期签名 403、`ERR-02` 错误凭证 AccessDenied）需要真实 S3 兼容 backend。提供一键 Docker 环境（本地 MinIO）：
+
+```bash
+make conformance-integration   # 启动 MinIO -> 三语言全量 66 条 -> 停止
+```
+
+集成模式通过 `SK_IT_ENDPOINT` 开启（未设置时用例记为 `integration_only`），其余可配置变量：`SK_IT_PROVIDER`（默认 `minio`）、`SK_IT_BUCKET`（默认 `storage-kit-it`）、`SK_IT_ACCESS_KEY` / `SK_IT_SECRET_KEY`（默认 `minioadmin`）、`SK_IT_REGION`（默认 `us-east-1`）。报告输出为 `conformance-report-<provider>.json`。docker-compose 使用本地已存在的 `bitnamilegacy/minio:latest` 镜像；在其他环境可将 compose 中的 image 换回 `minio/minio:latest` 并加回 `createbucket` 服务。
+
+停止并清理环境：
+
+```bash
+docker compose -f docker-compose.integration.yml down -v
+```
+
+在 MinIO（S3 协议）上三语言结果一致：`66 total / 61 passed / 5 skipped（均为 admin 控制面）/ 0 integration_only / 0 failed`。
+
 集成用例（`env=integration`）需要真实云厂商凭证与 bucket，默认不执行；`csp`、`eos`、`ceph-rgw` 标记为 `unverified`，未做真实云端验证。
