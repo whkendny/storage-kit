@@ -11,7 +11,7 @@ test-go:
 	cd $(ROOT)/go/conformance && go test ./...
 
 test-python:
-	cd $(ROOT)/python && python3 -m pytest -q
+	cd $(ROOT)/python && python3 -m pytest -q --basetemp=$(ROOT)/python/.pytest_tmp
 
 test-node:
 	cd $(ROOT)/node && npm test
@@ -20,8 +20,8 @@ test: spec-check test-go test-python test-node
 
 conformance:
 	cd $(ROOT)/go/conformance && go test -run TestConformance -v ./...
-	cd $(ROOT)/python && python3 -m pytest -q tests/conformance
-	cd $(ROOT)/node && npm test -- --test-name-pattern=conformance-fs
+	cd $(ROOT)/python && python3 -m pytest -q --basetemp=$(ROOT)/python/.pytest_tmp tests/conformance
+	cd $(ROOT)/node && npm run build && node --test --test-name-pattern=conformance-fs dist/test/conformance/*.test.js
 
 examples:
 	cd $(ROOT)/node && npm run build
@@ -30,5 +30,5 @@ examples:
 	cd $(ROOT)/examples/node && node basic.js
 
 clean:
-	rm -rf $(ROOT)/node/dist $(ROOT)/python/.pytest_cache
+	rm -rf $(ROOT)/node/dist $(ROOT)/python/.pytest_cache $(ROOT)/python/.pytest_tmp
 	find $(ROOT)/python -type d -name __pycache__ -prune -exec rm -rf {} +
