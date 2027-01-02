@@ -74,6 +74,10 @@ def build_operator_config(cfg: StoreConfig) -> dict[str, Any]:
             endpoint = f"https://obs.{cfg.region}.myhuaweicloud.com"
         elif cfg.provider == "oss":
             endpoint = f"https://oss-{cfg.region}.aliyuncs.com"
+        elif cfg.provider == "tos":
+            # 与 Go 对齐：TOS 必须使用 virtual-hosted style，
+            # endpoint 模板为 https://tos-{region}.volces.com。
+            endpoint = f"https://tos-{cfg.region}.volces.com"
     if endpoint:
         opts["endpoint"] = endpoint.rstrip("/")
     if cfg.bucket:
@@ -91,7 +95,8 @@ def build_operator_config(cfg: StoreConfig) -> dict[str, Any]:
     if cfg.provider in ("obs", "s3", "tos", "minio", "ceph-rgw"):
         virtual = addr == "virtual" or (
             addr == "auto" and (
-                (cfg.provider == "s3" and not cfg.endpoint)
+                cfg.provider == "tos"  # 与 Go 对齐：TOS 强制 virtual-hosted style
+                or (cfg.provider == "s3" and not cfg.endpoint)
                 or (cfg.provider == "obs" and ".myhuaweicloud.com" in endpoint)
             )
         )
@@ -304,6 +309,8 @@ class OpenDALBackend(_OpenDALBackendBase):
 
     def close(self) -> None:
         self.closed = True
+        # OpenDAL Python 绑定不提供 operator.close()，Rust operator 由 Python GC 释放。
+        # 这里只置标志位；CoreStore 在 closed 后拦截所有调用并返回 Closed 错误。
 
 
 class AsyncOpenDALBackend(_OpenDALBackendBase):
@@ -391,6 +398,7 @@ class AsyncOpenDALBackend(_OpenDALBackendBase):
 
     async def close(self) -> None:
         self.closed = True
+        # 同 OpenDALBackend.close：Rust operator 由 Python GC 释放，CoreStore 拦截后续调用。
 
 
 class OpenDALDriver:

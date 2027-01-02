@@ -85,6 +85,32 @@ test("provider option mapping", () => {
   assert.deepEqual(declaredCapabilities("csp").list(), []);
 });
 
+test("tos endpoint template and virtual-hosted style", () => {
+  const opts = buildOperatorOptions({ provider: "tos", bucket: "b", region: "cn-beijing",
+    credentials: { access_key_id: "AK", secret_access_key: "SK" } });
+  assert.equal(opts.endpoint, "https://tos-cn-beijing.volces.com");
+  assert.equal(opts.enable_virtual_host_style, "true");
+  // 显式 endpoint 时 TOS 仍强制 virtual
+  const custom = buildOperatorOptions({ provider: "tos", bucket: "b", region: "cn-beijing",
+    endpoint: "https://custom-tos.example.com",
+    credentials: { access_key_id: "AK", secret_access_key: "SK" } });
+  assert.equal(custom.enable_virtual_host_style, "true");
+  // 字面 IP endpoint 与 virtual 冲突 → 报错（不能用 example.com:8080 这类带端口域名误触发）
+  assert.throws(() => buildOperatorOptions({ provider: "tos", bucket: "b", region: "cn-beijing",
+    endpoint: "http://10.0.0.5:8080",
+    credentials: { access_key_id: "AK", secret_access_key: "SK" } }),
+    (e: any) => e.code === "InvalidArgument");
+});
+
+test("isLiteralIp via addressing behavior", () => {
+  // 带端口的域名 example.com:8080 不应再被误判为 IP；
+  // 走 s3+endpoint 路径，virtual=false，expect no throw.
+  const opts = buildOperatorOptions({ provider: "s3", bucket: "b", region: "r",
+    endpoint: "http://example.com:8080", addressing: "auto",
+    credentials: { access_key_id: "AK", secret_access_key: "SK" } });
+  assert.equal(opts.endpoint, "http://example.com:8080");
+});
+
 test("retry and observer", async () => {
   const events: any[] = [];
   let calls = 0;

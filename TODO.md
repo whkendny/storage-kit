@@ -6,37 +6,19 @@
 
 ## P1 - 三语言一致性 Bug
 
-### 1. Node.js / Python 缺失 TOS endpoint 模板
+### 1. Node.js / Python 缺失 TOS endpoint 模板 ✅ v0.2.0
 
-Go [driver.go](../go/adapter/opendal/driver.go) 第 98-99 行为 `tos` provider 配置了 endpoint 模板 `https://tos-{region}.volces.com`，但：
+已完成：Node.js [opendal.ts](../node/src/adapters/opendal.ts)、Python [opendal.py](../python/src/storagekit/adapters/opendal.py) 均补上 `tos` 的 `https://tos-{region}.volces.com` 模板分支；同时把 tos 从三语言的 ENDPOINT_REQUIRED 集合移除（Go config.go、Python config.py、Node config.ts），与 cos/obs/oss 一样允许只靠 region 自动拼接。配套单测覆盖缺省 endpoint、显式 endpoint、字面 IP 冲突三条路径。
 
-- Node.js [opendal.ts](../node/src/adapters/opendal.ts) 第 52-56 行：`buildOperatorOptions` 只处理了 `cos` / `obs` / `oss`，**没有 `tos` 分支**
-- Python [opendal.py](../python/src/storagekit/adapters/opendal.py) 第 70-76 行：`build_operator_config` 同样**缺少 `tos` 分支**
+### 2. Node.js / Python 的 `close()` 不真正释放 operator ✅ v0.2.0
 
-后果：用户配置 `provider: tos` 且不手动指定 `endpoint` 时，Go 能自动拼接正确 endpoint，而 Node.js / Python 会因缺少 endpoint 导致连接失败。
+已完成：核实 OpenDAL 三语言绑定的实际情况——
+- **Go**：[backend.go:25](../go/adapter/opendal/backend.go#L25) 原本就有 `b.op.Close()`，正确释放 Rust operator；
+- **Python** / **Node.js**：OpenDAL 绑定**未提供** operator.close()（Rust operator 由 GC 自动释放），无需也无法手动调用。已在三语言 close() 上加注释说明这一行为，避免后续误读。
 
-**修复**：在 Node.js 和 Python 的 adapter 中补充 `tos` 的 endpoint 模板分支，与 Go 对齐。
+### 3. Node.js `isLiteralIp` 误判 IPv6 ✅ v0.2.0
 
-### 2. Node.js / Python 的 `close()` 不真正释放 operator
-
-- Node.js [opendal.ts:164](../node/src/adapters/opendal.ts#L164)：`async close() { this.closed = true; }` 仅设置标志位，未调用 `this.op` 的任何清理方法
-- Python [opendal.py:305-306](../python/src/storagekit/adapters/opendal.py#L305-L306)：`close()` 同样仅设置 `self.closed = True`
-
-OpenDalin Go 绑定（[driver.go](../go/adapter/opendal/driver.go)）通常有 operator 级别的连接池需要释放。
-
-**修复**：在三语言 adapter 的 `close()` 中调用 OpenDAL operator 的实际关闭方法（如 Go 的 `op.Close()`、Python / Node 的对应 API），确保连接池资源释放。
-
-### 3. Node.js `isLiteralIp` 误判 IPv6
-
-Node.js [opendal.ts:82](../node/src/adapters/opendal.ts#L82)：
-
-```js
-return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":");
-```
-
-`host.includes(":")` 会把所有含冒号的字符串（包括合法域名如 `example.com:8080`）误判为 IP。Go 和 Python 使用 `net.ParseIP` / `ipaddress.ip_address` 做精确检测。
-
-**修复**：Node.js 改用 `net.isIP(host)` 替代正则 + 字符串包含检测。
+已完成：[opendal.ts:82](../node/src/adapters/opendal.ts#L82) 改用 `node:net.isIP()` 替代「正则 + `host.includes(":")`」，与 Go (net.ParseIP) / Python (ipaddress.ip_address) 行为对齐。新增单测覆盖 `example.com:8080` 带端口域名不再误判为 IP。
 
 ---
 

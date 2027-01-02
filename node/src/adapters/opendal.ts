@@ -1,5 +1,6 @@
 /** Apache OpenDAL data-plane driver for storage-kit (Node.js). */
 import * as os from "node:os";
+import * as net from "node:net";
 import { Readable } from "node:stream";
 import { Operator } from "opendal";
 import type { Capability as ODCapability, Metadata as ODMetadata, WriteOptions as ODWriteOptions } from "opendal";
@@ -53,6 +54,7 @@ export function buildOperatorOptions(cfg: StoreConfig): Record<string, string> {
     if (cfg.provider === "cos") endpoint = `https://cos.${cfg.region}.myqcloud.com`;
     else if (cfg.provider === "obs") endpoint = `https://obs.${cfg.region}.myhuaweicloud.com`;
     else if (cfg.provider === "oss") endpoint = `https://oss-${cfg.region}.aliyuncs.com`;
+    else if (cfg.provider === "tos") endpoint = `https://tos-${cfg.region}.volces.com`;
   }
   if (endpoint) opts.endpoint = endpoint.replace(/\/+$/, "");
   if (cfg.bucket) opts.bucket = cfg.bucket;
@@ -64,6 +66,7 @@ export function buildOperatorOptions(cfg: StoreConfig): Record<string, string> {
   const addr = cfg.addressing ?? "auto";
   if (["obs", "s3", "tos", "minio", "ceph-rgw"].includes(cfg.provider)) {
     const virtual = addr === "virtual" || (addr === "auto" && (
+      cfg.provider === "tos" || // TOS 强制 virtual-hosted style（与 Go 对齐）
       (cfg.provider === "s3" && !cfg.endpoint) ||
       (cfg.provider === "obs" && endpoint.includes(".myhuaweicloud.com"))
     ));
@@ -78,8 +81,17 @@ export function buildOperatorOptions(cfg: StoreConfig): Record<string, string> {
 }
 
 function isLiteralIp(endpoint: string): boolean {
-  const host = endpoint.split("://").pop()?.split("/")[0]?.replace(/:\d+$/, "") ?? "";
-  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":");
+  // 与 Go (net.ParseIP) / Python (ipaddress.ip_address) 对齐：只判定字面 IP，
+  // 不能用 host.includes(":") 把 example.com:8080 这类带端口的域名误判为 IP。
+  // net.isIP 同时识别 IPv4 和 IPv6（含 [::1] 字面量）。
+  const host = endpoint.split("://").pop()?.split("/")[0] ?? "";
+  if (net.isIP(host) !== 0) return true;
+  // 去掉 :port（IPv6 字面量通常带方括号，已在上面被 net.isIP 直接识别）。
+  const colon = host.lastIndexOf(":");
+  if (colon > 0 && !host.startsWith("[")) {
+    return net.isIP(host.slice(0, colon)) !== 0;
+  }
+  return false;
 }
 
 export function probeCapabilities(provider: string, scheme: string, cap: ODCapability): Capabilities {
@@ -161,7 +173,11 @@ export class OpenDALBackend implements Backend {
 
   capabilities(): Capabilities { return this.caps; }
   raw(): unknown { return this.op; }
-  async close(): Promise<void> { this.closed = true; }
+  async close(): Promise<void> {
+    this.closed = true;
+    // OpenDAL Node 绑定不提供 operator.Close()，Rust operator 由 JS GC 释放。
+    // 这里只置标志位；CoreStore 在 closed 后拦截所有调用并返回 Closed 错误。
+  }
 
   async put(key: string, body: Uint8Array | Readable, p: PutParams): Promise<ObjectInfo> {
     try {

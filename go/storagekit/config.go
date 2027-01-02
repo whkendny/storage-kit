@@ -241,8 +241,10 @@ func knownProvider(p string) bool {
 }
 
 func endpointRequired(p string) bool {
+	// tos 已在 adapter 层配置 endpoint 模板（https://tos-{region}.volces.com），
+	// 与 cos/obs/oss 一样允许只靠 region 自动拼接，不再强制显式 endpoint。
 	switch p {
-	case "csp", "tos", "minio", "ceph-rgw":
+	case "csp", "minio", "ceph-rgw":
 		return true
 	}
 	return false

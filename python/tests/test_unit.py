@@ -145,6 +145,32 @@ def test_open_builder_options():
     assert not sk.declared_capabilities("csp").list()
 
 
+def test_tos_endpoint_template_and_virtual_host():
+    """TOS 缺省 endpoint 模板与 virtual-hosted style 必须与 Go 对齐。"""
+    cfg = sk.StoreConfig("tos", sk.Credentials("AK", "SK"), bucket="b", region="cn-beijing")
+    opts = opendal.build_operator_config(cfg)
+    assert opts["endpoint"] == "https://tos-cn-beijing.volces.com"
+    assert opts["enable_virtual_host_style"] is True
+    # 显式 endpoint 时仍走 virtual（TOS 强制）
+    opts2 = opendal.build_operator_config(sk.StoreConfig(
+        "tos", sk.Credentials("AK", "SK"), bucket="b",
+        endpoint="https://custom-tos.example.com"))
+    assert opts2["enable_virtual_host_style"] is True
+    # 但 virtual 不能用字面 IP endpoint
+    with pytest.raises(sk.StorageError):
+        opendal.build_operator_config(sk.StoreConfig(
+            "tos", sk.Credentials("AK", "SK"), bucket="b",
+            endpoint="http://10.0.0.5:8080"))
+
+
+def test_is_literal_ip():
+    """只把真正的 IP 当字面 IP，带端口的域名不能误判。"""
+    assert opendal._is_literal_ip("http://10.0.0.1:7480") is True
+    assert opendal._is_literal_ip("10.0.0.1") is True
+    assert opendal._is_literal_ip("https://example.com:8080") is False
+    assert opendal._is_literal_ip("https://tos-cn-beijing.volces.com") is False
+
+
 def test_async_store(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     cfg = fs_cfg()

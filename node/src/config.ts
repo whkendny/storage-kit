@@ -10,7 +10,9 @@ const ENV_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 export const KNOWN_PROVIDERS = new Set([
   "cos", "csp", "obs", "oss", "tos", "s3", "minio", "ceph-rgw", "fs", "memory",
 ]);
-export const ENDPOINT_REQUIRED = new Set(["csp", "tos", "minio", "ceph-rgw"]);
+// tos 已在 adapter 层配置 endpoint 模板（https://tos-{region}.volces.com），
+// 与 cos/obs/oss 一样允许只靠 region 自动拼接，不再强制显式 endpoint。
+export const ENDPOINT_REQUIRED = new Set(["csp", "minio", "ceph-rgw"]);
 
 export interface Credentials {
   access_key_id: string;
