@@ -256,6 +256,18 @@ stores:
 
 **环境变量插值**：`credentials` 下的字段支持 `${VAR}` 与 `${VAR:-default}` 语法，其余字段按字面值解析。
 
+**endpoint 缺省模板**：当 `endpoint` 留空时，adapter 会按 provider 自动拼接公有云域名（region 必填）：
+
+| provider | 缺省 endpoint | addressing 默认 |
+| --- | --- | --- |
+| `cos` | `https://cos.{region}.myqcloud.com` | path |
+| `oss` | `https://oss-{region}.aliyuncs.com` | virtual |
+| `obs` | `https://obs.{region}.myhuaweicloud.com` | virtual（匹配 myhuaweicloud.com 域名时） |
+| `tos` | `https://tos-{region}.volces.com` | **强制 virtual-hosted style**（OpenDAL 默认 path style 会 403） |
+| `s3` | 无（必须显式指定，或留空走 AWS 全局域名） | virtual（留空时） |
+
+`minio` / `ceph-rgw` / `csp` 没有公有云域名模板，必须显式 `endpoint`；`addressing` 可在 `auto`（默认）/ `virtual` / `path` 三档之间切换，`virtual` 与「字面 IP endpoint」不兼容，会直接报 `InvalidArgument`。
+
 **root 的语义**：`root` 同时作为 OpenDAL operator 的根目录与用户 key 的逻辑前缀。归一化规则为「去掉前导 `/` 与尾部 `/`，补一个尾部 `/`」——例如 `/tmp/data` → `tmp/data/`。用户 key 需包含此前缀，core 会自动剥离后传给后端。
 
 完整字段参考：[`spec/config.schema.json`](spec/config.schema.json)、[`docs/configuration.md`](docs/configuration.md)。
